@@ -3,6 +3,8 @@ package org.openmrs.module.labonfhir.api.event;
 import javax.jms.Message;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.model.api.Include;
@@ -34,7 +36,10 @@ import org.openmrs.module.fhir2.api.search.param.TaskSearchParams;
 
 public abstract class LabCreationListener implements EventListener {
 	
-	private static final Logger log = LoggerFactory.getLogger(EncounterCreationListener.class);
+	private static final Logger log = LoggerFactory.getLogger(LabCreationListener.class);
+	
+	// Static lock to prevent parallel threads from creating race conditions at the LIS
+	private static final Object syncLock = new Object();
 	
 	private DaemonToken daemonToken;
 	
@@ -78,7 +83,7 @@ public abstract class LabCreationListener implements EventListener {
 				processMessage(message);
 			}
 			catch (Exception e) {
-				log.error("Failed to update the user's last viewed patients property", e);
+				log.error("Failed to process message in daemon thread", e);
 			}
 		}, daemonToken);
 	}
@@ -102,41 +107,48 @@ public abstract class LabCreationListener implements EventListener {
 		if (!task.getLocation().isEmpty()) {
 			labResources.add(fhirLocationService.get(FhirUtils.referenceToId(task.getLocation().getReference()).get()));
 		}
-		boolean practtionerIncluded = false;
+		boolean practitionerIncluded = false;
 		for (IBaseResource r : labResources) {
 			if (((Resource) r).fhirType().equals(FhirConstants.PRACTITIONER)) {
-				practtionerIncluded = true;
+				practitionerIncluded = true;
 			}
 		}
-		if (!practtionerIncluded) {
+		if (!practitionerIncluded) {
 			labResources.add(
 			    practitionerService.get(FhirUtils.referenceToId(task.getOwner().getReference()).get()).setActive(true));
 		}
 		
+		// Deduplication. Ensures a single bundle doesn't contain the same resource twice.
+		Map<String, Resource> uniqueResources = new LinkedHashMap<>();
 		for (IBaseResource r : labResources) {
 			Resource resource = (Resource) r;
+			uniqueResources.put(resource.fhirType() + "/" + resource.getIdElement().getIdPart(), resource);
+		}
+		
+		for (Resource resource : uniqueResources.values()) {
 			Bundle.BundleEntryComponent component = transactionBundle.addEntry();
 			component.setResource(resource);
-			component.getRequest().setUrl(resource.fhirType() + "/" + resource.getIdElement().getIdPart())
-			        .setMethod(Bundle.HTTPVerb.PUT);
-			
+			component.getRequest()
+			        .setMethod(Bundle.HTTPVerb.PUT)
+			        .setUrl(resource.fhirType() + "/" + resource.getIdElement().getIdPart());
 		}
 		return transactionBundle;
 	}
 	
 	protected void sendTask(Task task) {
-		if (task != null) {
-			if (config.getActivateFhirPush()) {
+		if (task != null && config.getActivateFhirPush()) {
+			//  Force sequential processing
+			synchronized (syncLock) {
 				Bundle labBundle = createLabBundle(task);
 				try {
 					fhirConfig.getFhirClient().transaction().withBundle(labBundle).execute();
+					log.info("Successfully sent Lab Task {} to OpenELIS", task.getIdElement().getIdPart());
 				}
 				catch (Exception e) {
-					saveFailedTask(task.getIdElement().getIdPart(),
-					    e.getCause() != null ? e.getCause().getMessage() : e.getMessage().substring(0, 100));
-					log.error("Failed to send Task with UUID " + task.getIdElement().getIdPart(), e.getMessage());
+					String fullError = buildFullErrorMessage(e);
+					saveFailedTask(task.getIdElement().getIdPart(), truncateForDb(fullError, 255));
+					log.error("Failed to send Task with UUID " + task.getIdElement().getIdPart() + ". Error: " + fullError);
 				}
-				log.debug(ctx.newJsonParser().setPrettyPrint(true).encodeResourceToString(labBundle));
 			}
 		}
 	}
@@ -147,5 +159,25 @@ public abstract class LabCreationListener implements EventListener {
 		failedTask.setIsSent(false);
 		failedTask.setTaskUuid(taskUuid);
 		labOnFhirService.saveOrUpdateFailedTask(failedTask);
+	}
+	
+	private String buildFullErrorMessage(Throwable t) {
+		StringBuilder sb = new StringBuilder();
+		while (t != null) {
+			if (sb.length() > 0) {
+				sb.append(" | Caused by: ");
+			}
+			String msg = t.getMessage();
+			sb.append(msg != null ? msg : t.getClass().getSimpleName());
+			t = t.getCause();
+		}
+		return sb.toString();
+	}
+	
+	private String truncateForDb(String s, int maxLength) {
+		if (s == null) {
+			return null;
+		}
+		return s.length() <= maxLength ? s : s.substring(0, maxLength);
 	}
 }
