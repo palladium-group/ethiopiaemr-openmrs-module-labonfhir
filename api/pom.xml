@@ -23,13 +23,13 @@
     </build>
     <parent>
         <groupId>org.openmrs.module</groupId>
-        <artifactId>labonfhir</artifactId>
+        <artifactId>ethiopiaemr-labonfhir</artifactId>
         <version>1.5.4-SNAPSHOT</version>
     </parent>
 
-    <artifactId>labonfhir-api</artifactId>
+    <artifactId>ethiopiaemr-labonfhir-api</artifactId>
     <packaging>jar</packaging>
-    <name>Lab on FHIR API</name>
+    <name>EthiopiaEMR Lab on FHIR API</name>
     <description>API project for FHIR-based laboratory workflows</description>
 
     <dependencies>

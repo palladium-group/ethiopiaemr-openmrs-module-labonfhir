@@ -4,6 +4,8 @@
 This module provides support for FHIR-based communication between OpenMRS and a FHIR-enabled 
 Laboratory Information System (LIS) like OpenELIS.
 
+This build addresses issues that occur when OpenMRS communicates directly with OpenELIS and includes custom workflow required updates.
+
 The laboratory workflows supported by this module are based on 
 [OpenHIE specifications](https://guides.ohie.org/arch-spec/introduction/laboratory-work-flows) and the 
 [FHIR Workflow Module](https://build.fhir.org/workflow-module.html) resources and communication patterns.  

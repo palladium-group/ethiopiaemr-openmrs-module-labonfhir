@@ -2,19 +2,19 @@
 	<modelVersion>4.0.0</modelVersion>
 	<parent>
 		<groupId>org.openmrs.module</groupId>
-		<artifactId>labonfhir</artifactId>
+		<artifactId>ethiopiaemr-labonfhir</artifactId>
 		<version>1.5.4-SNAPSHOT</version>
 	</parent>
 
-	<artifactId>labonfhir-omod</artifactId>
+	<artifactId>ethiopiaemr-labonfhir-omod</artifactId>
 	<packaging>jar</packaging>
-	<name>Lab on FHIR OMOD</name>
+	<name>EthiopiaEMR Lab on FHIR OMOD</name>
 	<description>Omod submodule for FHIR-based Laboratory workflows.</description>
 
 	<dependencies>
         <dependency>
             <groupId>org.openmrs.module</groupId>
-            <artifactId>labonfhir-api</artifactId>
+            <artifactId>ethiopiaemr-labonfhir-api</artifactId>
             <version>${project.version}</version>
         </dependency>
 		<dependency>

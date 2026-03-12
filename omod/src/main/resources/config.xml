@@ -4,8 +4,8 @@
 		"https://resources.openmrs.org/doctype/config-1.6.dtd">
 <module configVersion="1.6">
 	
-	<!-- Base Module Properties -->
-	<id>${project.parent.artifactId}</id>
+	<!-- Base Module Properties: id kept as labonfhir for GP compatibility (labonfhir.lisUrl etc.) -->
+	<id>labonfhir</id>
 	<name>${project.parent.name}</name>
 	<version>${project.parent.version}</version>
 	<package>org.openmrs.module.labonfhir</package>

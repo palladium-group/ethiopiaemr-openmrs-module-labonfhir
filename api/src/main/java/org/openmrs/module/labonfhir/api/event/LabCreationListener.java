@@ -128,8 +128,7 @@ public abstract class LabCreationListener implements EventListener {
 		for (Resource resource : uniqueResources.values()) {
 			Bundle.BundleEntryComponent component = transactionBundle.addEntry();
 			component.setResource(resource);
-			component.getRequest()
-			        .setMethod(Bundle.HTTPVerb.PUT)
+			component.getRequest().setMethod(Bundle.HTTPVerb.PUT)
 			        .setUrl(resource.fhirType() + "/" + resource.getIdElement().getIdPart());
 		}
 		return transactionBundle;
