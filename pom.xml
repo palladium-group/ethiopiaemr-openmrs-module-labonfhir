@@ -244,37 +244,16 @@
   </pluginRepositories>
   <distributionManagement>
         <repository>
-            <id>openmrs-repo-modules</id>
-            <name>OpenMRS Nexus Modules</name>
-            <url>https://openmrs.jfrog.io/artifactory/modules</url>
+            <id>mks-repo</id>
+            <name>Mekom Solutions Nexus Releases</name>
+            <url>https://nexus.mekomsolutions.net/repository/maven-releases</url>
         </repository>
         <snapshotRepository>
-            <id>openmrs-repo-snapshots</id>
-            <name>OpenMRS Nexus Snapshots</name>
-            <url>https://openmrs.jfrog.io/artifactory/snapshots</url>
+            <id>mks-repo-snapshots</id>
+            <name>Mekom Solutions Nexus Snapshots</name>
+            <url>https://nexus.mekomsolutions.net/repository/maven-snapshots</url>
         </snapshotRepository>
   </distributionManagement>
-  <profiles>
-    <profile>
-      <!-- Github Packages Integration -->
-      <id>github-packages</id>
-      <distributionManagement>
-        <!-- Deploy to Github Packages -->
-        <repository>
-          <id>github-packages</id>
-          <name>Github Maven Repo</name>
-          <url>https://maven.pkg.github.com/palladium-group/ethiopiaemr-openmrs-module-labonfhir</url>
-          <uniqueVersion>false</uniqueVersion>
-        </repository>
-        <snapshotRepository>
-          <id>github-packages</id>
-          <name>Github Maven Repo</name>
-          <url>https://maven.pkg.github.com/palladium-group/ethiopiaemr-openmrs-module-labonfhir</url>
-          <uniqueVersion>true</uniqueVersion>
-        </snapshotRepository>
-      </distributionManagement>
-    </profile>
-  </profiles>
   <properties>
     <fhir2Version>2.2.0</fhir2Version>
     <restVersion>2.26.0</restVersion>
