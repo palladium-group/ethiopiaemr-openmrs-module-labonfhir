@@ -5,7 +5,7 @@ on:
   push:
     branches: [ main, add-ci/cd ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, add-ci/cd ]
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
         run: mvn clean verify --batch-mode --file pom.xml
 
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/add-ci/cd')
     needs: build
     runs-on: ubuntu-latest
 
