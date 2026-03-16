@@ -3,9 +3,9 @@ name: Build & Publish
 on:
   workflow_dispatch:
   push:
-    branches: [ main, add-ci/cd ]
+    branches: [ main]
   pull_request:
-    branches: [ main, add-ci/cd ]
+    branches: [ main ]
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
         run: mvn clean verify --batch-mode --file pom.xml
 
   publish:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/add-ci/cd')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
 
