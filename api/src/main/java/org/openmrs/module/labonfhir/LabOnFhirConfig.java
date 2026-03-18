@@ -35,41 +35,41 @@ import org.openmrs.util.ConfigUtil;
 @Configuration
 public class LabOnFhirConfig implements ApplicationContextAware {
 	
-	public static final String GP_LIS_URL = "labonfhir.lisUrl";
+	public static final String GP_LIS_URL = "ethiopiaemr-labonfhir.lisUrl";
 	
-	public static final String GP_LIS_USER_UUID = "labonfhir.lisUserUuid";
+	public static final String GP_LIS_USER_UUID = "ethiopiaemr-labonfhir.lisUserUuid";
 	
-	public static final String GP_KEYSTORE_PATH = "labonfhir.keystorePath";
+	public static final String GP_KEYSTORE_PATH = "ethiopiaemr-labonfhir.keystorePath";
 	
-	public static final String GP_KEYSTORE_PASSWORD = "labonfhir.keystorepassword";
+	public static final String GP_KEYSTORE_PASSWORD = "ethiopiaemr-labonfhir.keystorepassword";
 	
-	public static final String GP_TRUSTSTORE_PATH = "labonfhir.truststorePath";
+	public static final String GP_TRUSTSTORE_PATH = "ethiopiaemr-labonfhir.truststorePath";
 	
-	public static final String GP_TRUSTSTORE_PASSWORD = "labonfhir.truststorepassword";
+	public static final String GP_TRUSTSTORE_PASSWORD = "ethiopiaemr-labonfhir.truststorepassword";
 	
-	public static final String GP_ACTIVATE_FHIR_PUSH = "labonfhir.activateFhirPush";
+	public static final String GP_ACTIVATE_FHIR_PUSH = "ethiopiaemr-labonfhir.activateFhirPush";
 	
 	private static final String TEMP_DEFAULT_LIS_URL = "https://testapi.openelisci.org:8444/hapi-fhir-jpaserver/fhir";
 	
-	public static final String GP_AUTH_TYPE = "labonfhir.authType";
+	public static final String GP_AUTH_TYPE = "ethiopiaemr-labonfhir.authType";
 	
-	public static final String GP_USER_NAME = "labonfhir.username";
+	public static final String GP_USER_NAME = "ethiopiaemr-labonfhir.username";
 	
-	public static final String GP_PASSWORD = "labonfhir.password";
+	public static final String GP_PASSWORD = "ethiopiaemr-labonfhir.password";
 	
-	public static final String GP_PATIENT_IDENTIFIER_UUID = "labonfhir.openmrsPatientIdentifier.uuid";
+	public static final String GP_PATIENT_IDENTIFIER_UUID = "ethiopiaemr-labonfhir.openmrsPatientIdentifier.uuid";
 	
-	public static final String GP_LIS_IDENTIFIER_SYSTEM_URL = "labonfhir.lisIdentifierSystem.url";
+	public static final String GP_LIS_IDENTIFIER_SYSTEM_URL = "ethiopiaemr-labonfhir.lisIdentifierSystem.url";
 	
-	public static final String GP_ORDER_TEST_UUIDS = "labonfhir.orderTestUuids";
+	public static final String GP_ORDER_TEST_UUIDS = "ethiopiaemr-labonfhir.orderTestUuids";
 	
-	public static final String GP_LAB_UPDATE_TRIGGER_OBJECT = "labonfhir.labUpdateTriggerObject";
+	public static final String GP_LAB_UPDATE_TRIGGER_OBJECT = "ethiopiaemr-labonfhir.labUpdateTriggerObject";
 	
-	public static final String GP_ADD_OBS_AS_TASK_INPUT = "labonfhir.addObsAsTaskInput";
+	public static final String GP_ADD_OBS_AS_TASK_INPUT = "ethiopiaemr-labonfhir.addObsAsTaskInput";
 	
-	public static final String GP_FILTER_ORDER_BY_TEST_UUIDS = "labonfhir.filterOrderBytestUuids";
+	public static final String GP_FILTER_ORDER_BY_TEST_UUIDS = "ethiopiaemr-labonfhir.filterOrderBytestUuids";
 	
-	public static final String GP_FILTER_DEMO_DATA = "labonfhir.filterDemoData";
+	public static final String GP_FILTER_DEMO_DATA = "ethiopiaemr-labonfhir.filterDemoData";
 	
 	public static final String DEMO_PATIENT_ATTR = "demo_patient";
 	
