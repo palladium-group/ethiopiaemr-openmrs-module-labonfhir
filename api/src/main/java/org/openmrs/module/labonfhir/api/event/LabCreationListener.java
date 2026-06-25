@@ -15,6 +15,7 @@ import ca.uhn.fhir.rest.param.TokenParam;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.Task;
 import org.openmrs.api.context.Daemon;
 import org.openmrs.event.EventListener;
@@ -28,6 +29,7 @@ import org.openmrs.module.labonfhir.FhirConfig;
 import org.openmrs.module.labonfhir.LabOnFhirConfig;
 import org.openmrs.module.labonfhir.api.model.FailedTask;
 import org.openmrs.module.labonfhir.api.service.LabOnFhirService;
+import org.openmrs.module.labonfhir.api.util.LabPaymentStatusExtensionUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -125,7 +127,14 @@ public abstract class LabCreationListener implements EventListener {
 			uniqueResources.put(resource.fhirType() + "/" + resource.getIdElement().getIdPart(), resource);
 		}
 		
+		boolean addPaymentStatusExtension = config.addPaymentStatusExtension();
+		String paymentStatusExtensionUrl = config.getPaymentStatusExtensionUrl();
+		
 		for (Resource resource : uniqueResources.values()) {
+			if (addPaymentStatusExtension && resource instanceof ServiceRequest) {
+				LabPaymentStatusExtensionUtil.applyPendingPaymentStatus((ServiceRequest) resource,
+				    paymentStatusExtensionUrl);
+			}
 			Bundle.BundleEntryComponent component = transactionBundle.addEntry();
 			component.setResource(resource);
 			component.getRequest().setMethod(Bundle.HTTPVerb.PUT)

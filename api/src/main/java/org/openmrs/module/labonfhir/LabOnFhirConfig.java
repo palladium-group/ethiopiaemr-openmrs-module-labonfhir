@@ -71,6 +71,14 @@ public class LabOnFhirConfig implements ApplicationContextAware {
 	
 	public static final String GP_FILTER_DEMO_DATA = "ethiopiaemr-labonfhir.filterDemoData";
 	
+	public static final String GP_PAYMENT_STATUS_EXTENSION_URL = "ethiopiaemr-labonfhir.paymentStatusExtensionUrl";
+	
+	public static final String GP_ADD_PAYMENT_STATUS_EXTENSION = "ethiopiaemr-labonfhir.addPaymentStatusExtension";
+	
+	public static final String GP_SYNC_LAB_PAYMENT_STATUS_TO_FHIR = "ethiopiaemr-labonfhir.syncLabPaymentStatusToFhir";
+	
+	public static final String DEFAULT_PAYMENT_STATUS_EXTENSION_URL = "https://palladiumethiopia.com/fhir/ext/payment-status";
+	
 	public static final String DEMO_PATIENT_ATTR = "demo_patient";
 	
 	public enum AuthType {
@@ -174,6 +182,25 @@ public class LabOnFhirConfig implements ApplicationContextAware {
 	public Boolean filterDemoData() {
 		String filterDemoData = administrationService.getGlobalProperty(GP_FILTER_DEMO_DATA, "true");
 		return Boolean.valueOf(filterDemoData);
+	}
+	
+	public String getPaymentStatusExtensionUrl() {
+		String configuredUrl = administrationService.getGlobalProperty(GP_PAYMENT_STATUS_EXTENSION_URL,
+		    DEFAULT_PAYMENT_STATUS_EXTENSION_URL);
+		if (StringUtils.isBlank(configuredUrl)) {
+			return DEFAULT_PAYMENT_STATUS_EXTENSION_URL;
+		}
+		return configuredUrl.trim();
+	}
+	
+	public Boolean addPaymentStatusExtension() {
+		String addExtension = administrationService.getGlobalProperty(GP_ADD_PAYMENT_STATUS_EXTENSION, "true");
+		return Boolean.valueOf(addExtension);
+	}
+	
+	public Boolean syncLabPaymentStatusToFhir() {
+		String syncEnabled = administrationService.getGlobalProperty(GP_SYNC_LAB_PAYMENT_STATUS_TO_FHIR, "true");
+		return Boolean.valueOf(syncEnabled);
 	}
 	
 	public AuthType getAuthType() {

@@ -1,0 +1,162 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+ * the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+ *
+ * Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+ * graphic logo is a trademark of OpenMRS Inc.
+ */
+package org.openmrs.module.labonfhir.api.payment;
+
+import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Reflective access to KenyaEMR Cashier bill objects so labonfhir does not compile against
+ * {@code kenyaemr.cashier-api}.
+ */
+public final class CashierBillReflection {
+	
+	private static final String TEST_ORDER_CLASS_NAME = "org.openmrs.TestOrder";
+	
+	private static final String TEST_ORDER_TYPE_NAME = "Test Order";
+	
+	private CashierBillReflection() {
+	}
+	
+	public static boolean isBillSave(Method method, Object[] args) {
+		return method != null && "save".equals(method.getName()) && isBillArgument(args);
+	}
+	
+	public static boolean isBillArgument(Object[] args) {
+		if (args == null || args.length == 0 || args[0] == null) {
+			return false;
+		}
+		return hasMethod(args[0], "getLineItems");
+	}
+	
+	public static Integer getBillId(Object bill) {
+		Object id = invokeGetter(bill, "getId");
+		if (id instanceof Integer) {
+			return (Integer) id;
+		}
+		return null;
+	}
+	
+	public static Map<String, String> captureLinePaymentStatuses(Object bill) {
+		Map<String, String> statuses = new HashMap<>();
+		for (Object lineItem : getLineItems(bill)) {
+			String lineUuid = getLineUuid(lineItem);
+			if (lineUuid != null) {
+				statuses.put(lineUuid, getPaymentStatusCode(lineItem));
+			}
+		}
+		return statuses;
+	}
+	
+	@SuppressWarnings("unchecked")
+	public static List<Object> getLineItems(Object bill) {
+		if (bill == null) {
+			return Collections.emptyList();
+		}
+		Object items = invokeGetter(bill, "getLineItems");
+		if (items instanceof List) {
+			return (List<Object>) items;
+		}
+		return Collections.emptyList();
+	}
+	
+	public static String getLineUuid(Object lineItem) {
+		Object uuid = invokeGetter(lineItem, "getUuid");
+		return uuid == null ? null : uuid.toString();
+	}
+	
+	public static String getPaymentStatusCode(Object lineItem) {
+		Object status = invokeGetter(lineItem, "getPaymentStatus");
+		if (status == null) {
+			return null;
+		}
+		String code = status.toString().trim();
+		return code.isEmpty() ? null : code.toUpperCase();
+	}
+	
+	public static boolean isPaidOrExempted(String paymentStatusCode) {
+		if (paymentStatusCode == null) {
+			return false;
+		}
+		String normalized = paymentStatusCode.trim().toUpperCase();
+		return LabPaymentStatusConstants.PAYMENT_STATUS_PAID.equals(normalized)
+		        || LabPaymentStatusConstants.PAYMENT_STATUS_EXEMPTED.equals(normalized);
+	}
+	
+	public static boolean isLabTestOrder(Object order) {
+		if (order == null) {
+			return false;
+		}
+		if (TEST_ORDER_CLASS_NAME.equals(order.getClass().getName())) {
+			return true;
+		}
+		Object orderType = invokeGetter(order, "getOrderType");
+		if (orderType == null) {
+			return false;
+		}
+		Object name = invokeGetter(orderType, "getName");
+		return TEST_ORDER_TYPE_NAME.equals(name);
+	}
+	
+	public static String getOrderUuid(Object lineItem) {
+		Object order = getOrder(lineItem);
+		if (order == null) {
+			return null;
+		}
+		Object uuid = invokeGetter(order, "getUuid");
+		return uuid == null ? null : uuid.toString();
+	}
+	
+	public static Object getOrder(Object lineItem) {
+		return invokeGetter(lineItem, "getOrder");
+	}
+	
+	public static boolean looksLikeBill(Object value) {
+		return value != null && hasMethod(value, "getLineItems");
+	}
+	
+	private static boolean hasMethod(Object target, String methodName) {
+		return findMethod(target.getClass(), methodName) != null;
+	}
+	
+	private static Object invokeGetter(Object target, String methodName) {
+		if (target == null) {
+			return null;
+		}
+		Method method = findMethod(target.getClass(), methodName);
+		if (method == null) {
+			return null;
+		}
+		try {
+			return method.invoke(target);
+		}
+		catch (ReflectiveOperationException e) {
+			return null;
+		}
+	}
+	
+	private static Method findMethod(Class<?> type, String methodName) {
+		Class<?> current = type;
+		while (current != null) {
+			try {
+				Method method = current.getDeclaredMethod(methodName);
+				method.setAccessible(true);
+				return method;
+			}
+			catch (NoSuchMethodException e) {
+				current = current.getSuperclass();
+			}
+		}
+		return null;
+	}
+}

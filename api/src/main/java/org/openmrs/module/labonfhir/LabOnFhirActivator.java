@@ -83,7 +83,11 @@ public class LabOnFhirActivator extends BaseModuleActivator implements Applicati
 	
 	@Override
 	public void setDaemonToken(DaemonToken token) {
-		this.daemonToken = token;
+		daemonToken = token;
+	}
+	
+	public static DaemonToken getDaemonToken() {
+		return daemonToken;
 	}
 	
 	private void createFhirPatientIdentierSystem() {
