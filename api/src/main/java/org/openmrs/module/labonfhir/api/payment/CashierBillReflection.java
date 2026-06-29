@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reflective access to KenyaEMR Cashier bill objects so labonfhir does not compile against
@@ -24,6 +25,20 @@ public final class CashierBillReflection {
 	private static final String TEST_ORDER_CLASS_NAME = "org.openmrs.TestOrder";
 	
 	private static final String TEST_ORDER_TYPE_NAME = "Test Order";
+	
+	private static final Method METHOD_NOT_FOUND;
+	
+	private static final ConcurrentHashMap<String, Method> METHOD_CACHE = new ConcurrentHashMap<>();
+	
+	static {
+		try {
+			METHOD_NOT_FOUND = CashierBillReflection.class.getDeclaredMethod("methodCacheSentinel");
+			METHOD_NOT_FOUND.setAccessible(true);
+		}
+		catch (NoSuchMethodException e) {
+			throw new ExceptionInInitializerError(e);
+		}
+	}
 	
 	private CashierBillReflection() {
 	}
@@ -171,6 +186,14 @@ public final class CashierBillReflection {
 	}
 	
 	private static Method findMethod(Class<?> type, String methodName) {
+		Method cached = METHOD_CACHE.computeIfAbsent(methodCacheKey(type, methodName), key -> {
+			Method resolved = resolveMethod(type, methodName);
+			return resolved != null ? resolved : METHOD_NOT_FOUND;
+		});
+		return cached == METHOD_NOT_FOUND ? null : cached;
+	}
+	
+	private static Method resolveMethod(Class<?> type, String methodName) {
 		Class<?> current = type;
 		while (current != null) {
 			try {
@@ -183,5 +206,12 @@ public final class CashierBillReflection {
 			}
 		}
 		return null;
+	}
+	
+	private static String methodCacheKey(Class<?> type, String methodName) {
+		return type.getName() + '#' + methodName;
+	}
+	
+	private static void methodCacheSentinel() {
 	}
 }

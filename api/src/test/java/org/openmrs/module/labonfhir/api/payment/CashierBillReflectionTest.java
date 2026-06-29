@@ -66,6 +66,17 @@ public class CashierBillReflectionTest {
 		assertEquals("PAID", CashierBillReflection.extractStatusCode(new FakeToStringStatus("Paid")));
 	}
 	
+	@Test
+	public void repeatedReflectionCalls_useCachedMethods() {
+		TestOrder order = new TestOrder();
+		order.setUuid("order-1");
+		FakeLineItem lineItem = new FakeLineItem("line-1", "PENDING", order);
+		
+		assertEquals("PENDING", CashierBillReflection.getPaymentStatusCode(lineItem));
+		assertEquals("PENDING", CashierBillReflection.getPaymentStatusCode(lineItem));
+		assertEquals("order-1", CashierBillReflection.getOrderUuid(lineItem));
+	}
+	
 	static final class SaveHolder {
 		
 		public void save(Object bill) {
