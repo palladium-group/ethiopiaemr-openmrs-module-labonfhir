@@ -21,6 +21,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.api.context.Daemon;
 import org.openmrs.api.impl.BaseOpenmrsService;
 import org.openmrs.module.DaemonToken;
+import org.openmrs.util.PrivilegeConstants;
 import org.openmrs.module.labonfhir.FhirConfig;
 import org.openmrs.module.labonfhir.LabOnFhirActivator;
 import org.openmrs.module.labonfhir.LabOnFhirConfig;
@@ -82,15 +83,23 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 		}
 		
 		log.warn("DaemonToken not available; scheduling FHIR payment-status sync on background thread");
-		getRetryScheduler().execute(() -> {
-			Context.openSession();
+		getRetryScheduler().execute(() -> runInBackgroundSession(syncTask));
+	}
+	
+	static void runInBackgroundSession(Runnable task) {
+		Context.openSession();
+		try {
+			Context.addProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
 			try {
-				syncTask.run();
+				task.run();
 			}
 			finally {
-				Context.closeSession();
+				Context.removeProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
 			}
-		});
+		}
+		finally {
+			Context.closeSession();
+		}
 	}
 	
 	void performSync(String orderUuid, String paymentStatusCode, boolean isRetry) {
