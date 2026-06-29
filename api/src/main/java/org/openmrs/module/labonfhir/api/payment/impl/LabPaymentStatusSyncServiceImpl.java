@@ -94,6 +94,10 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 	}
 	
 	void performSync(String orderUuid, String paymentStatusCode, boolean isRetry) {
+		performSync(orderUuid, paymentStatusCode, isRetry, false);
+	}
+	
+	private void performSync(String orderUuid, String paymentStatusCode, boolean isRetry, boolean isVersionConflictRetry) {
 		String extensionUrl = labOnFhirConfig.getPaymentStatusExtensionUrl();
 		try {
 			IGenericClient client = fhirConfig.getFhirClient();
@@ -110,8 +114,14 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 			handleMissingServiceRequest(orderUuid, paymentStatusCode, isRetry);
 		}
 		catch (PreconditionFailedException | ResourceVersionConflictException e) {
+			if (!isVersionConflictRetry) {
+				log.warn("Remote LIS ServiceRequest/" + orderUuid
+				        + " changed concurrently; re-reading and retrying payment-status update once");
+				performSync(orderUuid, paymentStatusCode, isRetry, true);
+				return;
+			}
 			log.warn("Remote LIS ServiceRequest/" + orderUuid
-			        + " changed concurrently; skipping payment-status update to avoid overwriting LIS changes");
+			        + " still in version conflict after retry; giving up payment-status update");
 		}
 		catch (Exception e) {
 			log.error("Failed to update remote LIS ServiceRequest/" + orderUuid + " payment-status to " + paymentStatusCode,

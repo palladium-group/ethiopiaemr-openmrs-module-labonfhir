@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -105,17 +106,37 @@ public class LabPaymentStatusSyncServiceImplTest {
 	}
 	
 	@Test
-	public void performSync_skipsUpdateOnVersionConflict() throws Exception {
+	public void performSync_retriesOnceAfterVersionConflict() throws Exception {
+		ServiceRequest staleRequest = new ServiceRequest();
+		staleRequest.setId(ORDER_UUID);
+		staleRequest.getMeta().setVersionId("2");
+		ServiceRequest freshRequest = new ServiceRequest();
+		freshRequest.setId(ORDER_UUID);
+		freshRequest.getMeta().setVersionId("4");
+		stubReadSequence(staleRequest, freshRequest);
+		IUpdateTyped updateTyped = stubUpdateWithVersions("2", "4");
+		when(updateTyped.execute()).thenThrow(new PreconditionFailedException("stale version")).thenReturn(null);
+		
+		service.performSync(ORDER_UUID, LabPaymentStatusConstants.PAYMENT_STATUS_PAID, false);
+		
+		Extension extension = freshRequest.getExtensionByUrl(EXTENSION_URL);
+		assertNotNull(extension);
+		assertEquals("PAID", ((CodeType) extension.getValue()).getValue());
+		verify(updateTyped, times(2)).execute();
+	}
+	
+	@Test
+	public void performSync_givesUpAfterRepeatedVersionConflict() throws Exception {
 		ServiceRequest serviceRequest = new ServiceRequest();
 		serviceRequest.setId(ORDER_UUID);
 		serviceRequest.getMeta().setVersionId("2");
-		stubRead(serviceRequest);
+		stubReadSequence(serviceRequest, serviceRequest);
 		IUpdateTyped updateTyped = stubUpdate("2");
 		when(updateTyped.execute()).thenThrow(new PreconditionFailedException("stale version"));
 		
 		service.performSync(ORDER_UUID, LabPaymentStatusConstants.PAYMENT_STATUS_PAID, false);
 		
-		verify(updateTyped).execute();
+		verify(updateTyped, times(2)).execute();
 	}
 	
 	@Test
@@ -140,6 +161,17 @@ public class LabPaymentStatusSyncServiceImplTest {
 		service.performSync(ORDER_UUID, LabPaymentStatusConstants.PAYMENT_STATUS_EXEMPTED, false);
 		
 		verify(fhirClient, never()).update();
+	}
+	
+	@SuppressWarnings("unchecked")
+	private void stubReadSequence(ServiceRequest first, ServiceRequest second) {
+		IRead read = mock(IRead.class);
+		IReadTyped<ServiceRequest> readTyped = mock(IReadTyped.class);
+		IReadExecutable<ServiceRequest> readExecutable = mock(IReadExecutable.class);
+		when(fhirClient.read()).thenReturn(read);
+		when(read.resource(ServiceRequest.class)).thenReturn(readTyped);
+		when(readTyped.withId(ORDER_UUID)).thenReturn(readExecutable);
+		when(readExecutable.execute()).thenReturn(first, second);
 	}
 	
 	@SuppressWarnings("unchecked")
@@ -176,6 +208,16 @@ public class LabPaymentStatusSyncServiceImplTest {
 		if (versionId != null) {
 			when(updateTyped.withAdditionalHeader(eq("If-Match"), eq("W/\"" + versionId + "\""))).thenReturn(updateTyped);
 		}
+		return updateTyped;
+	}
+	
+	private IUpdateTyped stubUpdateWithVersions(String firstVersionId, String secondVersionId) {
+		IUpdate update = mock(IUpdate.class);
+		IUpdateTyped updateTyped = mock(IUpdateTyped.class);
+		when(fhirClient.update()).thenReturn(update);
+		when(update.resource(any(ServiceRequest.class))).thenReturn(updateTyped);
+		when(updateTyped.withAdditionalHeader(eq("If-Match"), eq("W/\"" + firstVersionId + "\""))).thenReturn(updateTyped);
+		when(updateTyped.withAdditionalHeader(eq("If-Match"), eq("W/\"" + secondVersionId + "\""))).thenReturn(updateTyped);
 		return updateTyped;
 	}
 	
