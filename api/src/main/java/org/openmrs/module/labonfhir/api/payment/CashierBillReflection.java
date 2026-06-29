@@ -80,10 +80,32 @@ public final class CashierBillReflection {
 		if (status == null) {
 			status = invokeGetter(lineItem, "getStatus");
 		}
+		return extractStatusCode(status);
+	}
+	
+	static String extractStatusCode(Object status) {
 		if (status == null) {
 			return null;
 		}
-		String code = status.toString().trim();
+		if (status instanceof Enum) {
+			return normalizeStatusString(((Enum<?>) status).name());
+		}
+		Object code = invokeGetter(status, "getCode");
+		if (code != null) {
+			return normalizeStatusString(code.toString());
+		}
+		Object name = invokeGetter(status, "getName");
+		if (name != null) {
+			return normalizeStatusString(name.toString());
+		}
+		return normalizeStatusString(status.toString());
+	}
+	
+	private static String normalizeStatusString(String value) {
+		if (value == null) {
+			return null;
+		}
+		String code = value.trim();
 		return code.isEmpty() ? null : code.toUpperCase();
 	}
 	

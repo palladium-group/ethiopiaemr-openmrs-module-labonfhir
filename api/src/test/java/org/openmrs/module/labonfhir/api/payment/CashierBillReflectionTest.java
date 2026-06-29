@@ -50,6 +50,22 @@ public class CashierBillReflectionTest {
 		assertEquals("PENDING", CashierBillReflection.getPaymentStatusCode(lineItem));
 	}
 	
+	@Test
+	public void getPaymentStatusCode_usesEnumNameWhenToStringDiffers() {
+		FakeEnumLineItem lineItem = new FakeEnumLineItem(FakePaymentStatus.PAID);
+		assertEquals("PAID", CashierBillReflection.getPaymentStatusCode(lineItem));
+	}
+	
+	@Test
+	public void extractStatusCode_usesGetCodeWhenPresent() {
+		assertEquals("EXEMPTED", CashierBillReflection.extractStatusCode(new FakeCodedStatus("exempted")));
+	}
+	
+	@Test
+	public void extractStatusCode_normalizesHumanReadableToString() {
+		assertEquals("PAID", CashierBillReflection.extractStatusCode(new FakeToStringStatus("Paid")));
+	}
+	
 	static final class SaveHolder {
 		
 		public void save(Object bill) {
@@ -126,6 +142,62 @@ public class CashierBillReflectionTest {
 		
 		public String getStatus() {
 			return status;
+		}
+	}
+	
+	enum FakePaymentStatus {
+		
+		PAID {
+			
+			@Override
+			public String toString() {
+				return "Paid";
+			}
+		}
+	}
+	
+	static final class FakeEnumLineItem {
+		
+		private final FakePaymentStatus paymentStatus;
+		
+		FakeEnumLineItem(FakePaymentStatus paymentStatus) {
+			this.paymentStatus = paymentStatus;
+		}
+		
+		public FakePaymentStatus getPaymentStatus() {
+			return paymentStatus;
+		}
+	}
+	
+	static final class FakeCodedStatus {
+		
+		private final String code;
+		
+		FakeCodedStatus(String code) {
+			this.code = code;
+		}
+		
+		public String getCode() {
+			return code;
+		}
+		
+		@Override
+		public String toString() {
+			return "Ignored";
+		}
+	}
+	
+	static final class FakeToStringStatus {
+		
+		private final String label;
+		
+		FakeToStringStatus(String label) {
+			this.label = label;
+		}
+		
+		@Override
+		public String toString() {
+			return label;
 		}
 	}
 }
