@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.rest.client.api.IGenericClient;
+import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import ca.uhn.fhir.model.api.Include;
 import ca.uhn.fhir.rest.api.server.IBundleProvider;
 import ca.uhn.fhir.rest.param.TokenAndListParam;
@@ -15,6 +17,7 @@ import ca.uhn.fhir.rest.param.TokenParam;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.Task;
 import org.openmrs.api.context.Daemon;
 import org.openmrs.event.EventListener;
@@ -28,6 +31,7 @@ import org.openmrs.module.labonfhir.FhirConfig;
 import org.openmrs.module.labonfhir.LabOnFhirConfig;
 import org.openmrs.module.labonfhir.api.model.FailedTask;
 import org.openmrs.module.labonfhir.api.service.LabOnFhirService;
+import org.openmrs.module.labonfhir.api.util.LabPaymentStatusExtensionUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -125,13 +129,41 @@ public abstract class LabCreationListener implements EventListener {
 			uniqueResources.put(resource.fhirType() + "/" + resource.getIdElement().getIdPart(), resource);
 		}
 		
+		boolean addPaymentStatusExtension = config.addPaymentStatusExtension();
+		String paymentStatusExtensionUrl = config.getPaymentStatusExtensionUrl();
+		
 		for (Resource resource : uniqueResources.values()) {
+			if (addPaymentStatusExtension && resource instanceof ServiceRequest) {
+				ServiceRequest serviceRequest = (ServiceRequest) resource;
+				String serviceRequestId = serviceRequest.getIdElement().getIdPart();
+				ServiceRequest remoteServiceRequest = readRemoteServiceRequest(serviceRequestId);
+				LabPaymentStatusExtensionUtil.applyPendingPaymentStatus(serviceRequest, paymentStatusExtensionUrl,
+				    remoteServiceRequest);
+			}
 			Bundle.BundleEntryComponent component = transactionBundle.addEntry();
 			component.setResource(resource);
 			component.getRequest().setMethod(Bundle.HTTPVerb.PUT)
 			        .setUrl(resource.fhirType() + "/" + resource.getIdElement().getIdPart());
 		}
 		return transactionBundle;
+	}
+	
+	ServiceRequest readRemoteServiceRequest(String serviceRequestId) {
+		if (serviceRequestId == null) {
+			return null;
+		}
+		try {
+			IGenericClient client = fhirConfig.getFhirClient();
+			return client.read().resource(ServiceRequest.class).withId(serviceRequestId).execute();
+		}
+		catch (ResourceNotFoundException e) {
+			return null;
+		}
+		catch (Exception e) {
+			log.warn("Could not read remote ServiceRequest/{} before bundle push; defaulting payment status to PENDING",
+			    serviceRequestId, e);
+			return null;
+		}
 	}
 	
 	protected void sendTask(Task task) {

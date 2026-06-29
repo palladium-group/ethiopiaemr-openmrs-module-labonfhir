@@ -21,6 +21,7 @@ import org.openmrs.module.DaemonTokenAware;
 import org.openmrs.module.fhir2.api.FhirPatientIdentifierSystemService;
 import org.openmrs.module.fhir2.model.FhirPatientIdentifierSystem;
 import org.openmrs.module.labonfhir.api.LabOrderManager;
+import org.openmrs.module.labonfhir.api.payment.impl.LabPaymentStatusSyncServiceImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeansException;
@@ -72,6 +73,7 @@ public class LabOnFhirActivator extends BaseModuleActivator implements Applicati
 		if (lisManager != null) {
 			lisManager.disableLisConnector();
 		}
+		LabPaymentStatusSyncServiceImpl.shutdownRetryScheduler();
 		
 		log.info("Lab on FHIR Module Shut Down!");
 	}
@@ -83,7 +85,11 @@ public class LabOnFhirActivator extends BaseModuleActivator implements Applicati
 	
 	@Override
 	public void setDaemonToken(DaemonToken token) {
-		this.daemonToken = token;
+		daemonToken = token;
+	}
+	
+	public static DaemonToken getDaemonToken() {
+		return daemonToken;
 	}
 	
 	private void createFhirPatientIdentierSystem() {

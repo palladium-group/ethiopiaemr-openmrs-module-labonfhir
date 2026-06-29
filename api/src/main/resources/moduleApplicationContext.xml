@@ -47,4 +47,22 @@
             </list>
         </property>
     </bean>
+
+    <bean parent="serviceContext">
+        <property name="moduleService">
+            <list merge="true">
+                <value>org.openmrs.module.labonfhir.api.payment.BillPaymentSnapshotService</value>
+                <ref bean="labOnFhirBillPaymentSnapshotService" />
+            </list>
+        </property>
+    </bean>
+
+    <bean parent="serviceContext">
+        <property name="moduleService">
+            <list merge="true">
+                <value>org.openmrs.module.labonfhir.api.payment.LabPaymentStatusSyncService</value>
+                <ref bean="labOnFhirLabPaymentStatusSyncService" />
+            </list>
+        </property>
+    </bean>
 </beans>
