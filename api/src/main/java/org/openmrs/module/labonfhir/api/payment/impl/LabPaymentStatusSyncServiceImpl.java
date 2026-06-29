@@ -90,7 +90,7 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 		});
 	}
 	
-	private void performSync(String orderUuid, String paymentStatusCode, boolean isRetry) {
+	void performSync(String orderUuid, String paymentStatusCode, boolean isRetry) {
 		String extensionUrl = labOnFhirConfig.getPaymentStatusExtensionUrl();
 		try {
 			IGenericClient client = fhirConfig.getFhirClient();
