@@ -3,6 +3,7 @@ package org.openmrs.module.labonfhir.api.payment.impl;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -26,6 +27,7 @@ import ca.uhn.fhir.rest.gclient.IReadExecutable;
 import ca.uhn.fhir.rest.gclient.IReadTyped;
 import ca.uhn.fhir.rest.gclient.IUpdate;
 import ca.uhn.fhir.rest.gclient.IUpdateTyped;
+import ca.uhn.fhir.rest.server.exceptions.PreconditionFailedException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 
 public class LabPaymentStatusSyncServiceImplTest {
@@ -81,14 +83,38 @@ public class LabPaymentStatusSyncServiceImplTest {
 	public void performSync_updatesRemoteServiceRequestOnSuccess() throws Exception {
 		ServiceRequest serviceRequest = new ServiceRequest();
 		serviceRequest.setId(ORDER_UUID);
+		serviceRequest.getMeta().setVersionId("3");
 		stubRead(serviceRequest);
-		IUpdateTyped updateTyped = stubUpdate();
+		IUpdateTyped updateTyped = stubUpdate("3");
 		
 		service.performSync(ORDER_UUID, LabPaymentStatusConstants.PAYMENT_STATUS_PAID, false);
 		
 		Extension extension = serviceRequest.getExtensionByUrl(EXTENSION_URL);
 		assertNotNull(extension);
 		assertEquals("PAID", ((CodeType) extension.getValue()).getValue());
+		verify(updateTyped).withAdditionalHeader("If-Match", "W/\"3\"");
+		verify(updateTyped).execute();
+	}
+	
+	@Test
+	public void resolveVersionId_usesIdElementWhenMetaVersionMissing() {
+		ServiceRequest serviceRequest = new ServiceRequest();
+		serviceRequest.setId(ORDER_UUID + "/_history/7");
+		
+		assertEquals("7", LabPaymentStatusSyncServiceImpl.resolveVersionId(serviceRequest));
+	}
+	
+	@Test
+	public void performSync_skipsUpdateOnVersionConflict() throws Exception {
+		ServiceRequest serviceRequest = new ServiceRequest();
+		serviceRequest.setId(ORDER_UUID);
+		serviceRequest.getMeta().setVersionId("2");
+		stubRead(serviceRequest);
+		IUpdateTyped updateTyped = stubUpdate("2");
+		when(updateTyped.execute()).thenThrow(new PreconditionFailedException("stale version"));
+		
+		service.performSync(ORDER_UUID, LabPaymentStatusConstants.PAYMENT_STATUS_PAID, false);
+		
 		verify(updateTyped).execute();
 	}
 	
@@ -133,10 +159,17 @@ public class LabPaymentStatusSyncServiceImplTest {
 	}
 	
 	private IUpdateTyped stubUpdate() {
+		return stubUpdate(null);
+	}
+	
+	private IUpdateTyped stubUpdate(String versionId) {
 		IUpdate update = mock(IUpdate.class);
 		IUpdateTyped updateTyped = mock(IUpdateTyped.class);
 		when(fhirClient.update()).thenReturn(update);
 		when(update.resource(any(ServiceRequest.class))).thenReturn(updateTyped);
+		if (versionId != null) {
+			when(updateTyped.withAdditionalHeader(eq("If-Match"), eq("W/\"" + versionId + "\""))).thenReturn(updateTyped);
+		}
 		return updateTyped;
 	}
 	

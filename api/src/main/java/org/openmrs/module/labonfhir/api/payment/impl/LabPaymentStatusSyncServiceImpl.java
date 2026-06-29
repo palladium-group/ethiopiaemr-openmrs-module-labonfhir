@@ -31,7 +31,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
+import ca.uhn.fhir.rest.gclient.IUpdateTyped;
+import ca.uhn.fhir.rest.server.exceptions.PreconditionFailedException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
+import ca.uhn.fhir.rest.server.exceptions.ResourceVersionConflictException;
 
 @Component("labOnFhirLabPaymentStatusSyncService")
 public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implements LabPaymentStatusSyncService {
@@ -43,6 +46,8 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 		thread.setDaemon(true);
 		return thread;
 	});
+	
+	private static final String IF_MATCH_HEADER = "If-Match";
 	
 	protected final Log log = LogFactory.getLog(getClass());
 	
@@ -100,16 +105,42 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 				return;
 			}
 			LabPaymentStatusExtensionUtil.applyPaymentStatus(serviceRequest, extensionUrl, paymentStatusCode);
-			client.update().resource(serviceRequest).execute();
+			updateServiceRequest(client, serviceRequest, orderUuid);
 			log.info("Updated remote LIS ServiceRequest/" + orderUuid + " payment-status to " + paymentStatusCode);
 		}
 		catch (ResourceNotFoundException e) {
 			handleMissingServiceRequest(orderUuid, paymentStatusCode, isRetry);
 		}
+		catch (PreconditionFailedException | ResourceVersionConflictException e) {
+			log.warn("Remote LIS ServiceRequest/" + orderUuid
+			        + " changed concurrently; skipping payment-status update to avoid overwriting LIS changes");
+		}
 		catch (Exception e) {
 			log.error("Failed to update remote LIS ServiceRequest/" + orderUuid + " payment-status to " + paymentStatusCode,
 			    e);
 		}
+	}
+	
+	private void updateServiceRequest(IGenericClient client, ServiceRequest serviceRequest, String orderUuid) {
+		IUpdateTyped update = client.update().resource(serviceRequest);
+		String versionId = resolveVersionId(serviceRequest);
+		if (StringUtils.isNotBlank(versionId)) {
+			update.withAdditionalHeader(IF_MATCH_HEADER, "W/\"" + versionId + "\"").execute();
+			return;
+		}
+		log.warn("Remote LIS ServiceRequest/" + orderUuid + " has no version id; updating without optimistic lock");
+		update.execute();
+	}
+	
+	static String resolveVersionId(ServiceRequest serviceRequest) {
+		if (serviceRequest == null) {
+			return null;
+		}
+		if (serviceRequest.getMeta() != null && StringUtils.isNotBlank(serviceRequest.getMeta().getVersionId())) {
+			return serviceRequest.getMeta().getVersionId();
+		}
+		String versionIdPart = serviceRequest.getIdElement().getVersionIdPart();
+		return StringUtils.isBlank(versionIdPart) ? null : versionIdPart;
 	}
 	
 	private void handleMissingServiceRequest(String orderUuid, String paymentStatusCode, boolean isRetry) {
