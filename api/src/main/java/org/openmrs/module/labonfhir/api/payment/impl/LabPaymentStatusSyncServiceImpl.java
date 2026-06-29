@@ -41,11 +41,9 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 	
 	private static final int RETRY_DELAY_SECONDS = 30;
 	
-	private static final ScheduledExecutorService RETRY_SCHEDULER = Executors.newSingleThreadScheduledExecutor(runnable -> {
-		Thread thread = new Thread(runnable, "labonfhir-payment-sync-retry");
-		thread.setDaemon(true);
-		return thread;
-	});
+	private static final int SHUTDOWN_TIMEOUT_SECONDS = 5;
+	
+	private static volatile ScheduledExecutorService retryScheduler;
 	
 	private static final String IF_MATCH_HEADER = "If-Match";
 	
@@ -84,7 +82,7 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 		}
 		
 		log.warn("DaemonToken not available; scheduling FHIR payment-status sync on background thread");
-		RETRY_SCHEDULER.execute(() -> {
+		getRetryScheduler().execute(() -> {
 			Context.openSession();
 			try {
 				syncTask.run();
@@ -151,7 +149,50 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 		}
 		log.warn("Remote LIS ServiceRequest/" + orderUuid + " not found; scheduling one retry in " + RETRY_DELAY_SECONDS
 		        + " seconds");
-		RETRY_SCHEDULER.schedule(() -> scheduleAsync(() -> performSync(orderUuid, paymentStatusCode, true)),
+		getRetryScheduler().schedule(() -> scheduleAsync(() -> performSync(orderUuid, paymentStatusCode, true)),
 		    RETRY_DELAY_SECONDS, TimeUnit.SECONDS);
+	}
+	
+	public static void shutdownRetryScheduler() {
+		ScheduledExecutorService scheduler = retryScheduler;
+		if (scheduler == null) {
+			return;
+		}
+		synchronized (LabPaymentStatusSyncServiceImpl.class) {
+			scheduler = retryScheduler;
+			if (scheduler == null) {
+				return;
+			}
+			retryScheduler = null;
+		}
+		scheduler.shutdown();
+		try {
+			if (!scheduler.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+				scheduler.shutdownNow();
+			}
+		}
+		catch (InterruptedException e) {
+			scheduler.shutdownNow();
+			Thread.currentThread().interrupt();
+		}
+	}
+	
+	private static ScheduledExecutorService getRetryScheduler() {
+		ScheduledExecutorService scheduler = retryScheduler;
+		if (scheduler != null && !scheduler.isShutdown()) {
+			return scheduler;
+		}
+		synchronized (LabPaymentStatusSyncServiceImpl.class) {
+			scheduler = retryScheduler;
+			if (scheduler == null || scheduler.isShutdown()) {
+				scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+					Thread thread = new Thread(runnable, "labonfhir-payment-sync-retry");
+					thread.setDaemon(true);
+					return thread;
+				});
+				retryScheduler = scheduler;
+			}
+		}
+		return scheduler;
 	}
 }

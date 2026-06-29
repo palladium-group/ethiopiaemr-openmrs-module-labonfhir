@@ -119,6 +119,12 @@ public class LabPaymentStatusSyncServiceImplTest {
 	}
 	
 	@Test
+	public void shutdownRetryScheduler_isIdempotent() {
+		LabPaymentStatusSyncServiceImpl.shutdownRetryScheduler();
+		LabPaymentStatusSyncServiceImpl.shutdownRetryScheduler();
+	}
+	
+	@Test
 	public void performSync_doesNotUpdateWhenServiceRequestMissingOnRetry() throws Exception {
 		stubReadNotFound();
 		
