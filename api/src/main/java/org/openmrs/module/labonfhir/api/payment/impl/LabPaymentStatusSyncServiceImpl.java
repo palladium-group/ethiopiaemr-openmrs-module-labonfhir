@@ -68,13 +68,26 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 			return;
 		}
 		
+		scheduleAsync(() -> performSync(orderUuid, paymentStatusCode, false));
+	}
+	
+	private void scheduleAsync(Runnable syncTask) {
 		DaemonToken daemonToken = LabOnFhirActivator.getDaemonToken();
-		if (daemonToken == null) {
-			performSync(orderUuid, paymentStatusCode, false);
+		if (daemonToken != null) {
+			Daemon.runInDaemonThread(syncTask, daemonToken);
 			return;
 		}
 		
-		Daemon.runInDaemonThread(() -> performSync(orderUuid, paymentStatusCode, false), daemonToken);
+		log.warn("DaemonToken not available; scheduling FHIR payment-status sync on background thread");
+		RETRY_SCHEDULER.execute(() -> {
+			Context.openSession();
+			try {
+				syncTask.run();
+			}
+			finally {
+				Context.closeSession();
+			}
+		});
 	}
 	
 	private void performSync(String orderUuid, String paymentStatusCode, boolean isRetry) {
@@ -107,19 +120,7 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 		}
 		log.warn("Remote LIS ServiceRequest/" + orderUuid + " not found; scheduling one retry in " + RETRY_DELAY_SECONDS
 		        + " seconds");
-		DaemonToken daemonToken = LabOnFhirActivator.getDaemonToken();
-		RETRY_SCHEDULER.schedule(() -> {
-			if (daemonToken == null) {
-				Context.openSession();
-				try {
-					performSync(orderUuid, paymentStatusCode, true);
-				}
-				finally {
-					Context.closeSession();
-				}
-			} else {
-				Daemon.runInDaemonThread(() -> performSync(orderUuid, paymentStatusCode, true), daemonToken);
-			}
-		}, RETRY_DELAY_SECONDS, TimeUnit.SECONDS);
+		RETRY_SCHEDULER.schedule(() -> scheduleAsync(() -> performSync(orderUuid, paymentStatusCode, true)),
+		    RETRY_DELAY_SECONDS, TimeUnit.SECONDS);
 	}
 }
