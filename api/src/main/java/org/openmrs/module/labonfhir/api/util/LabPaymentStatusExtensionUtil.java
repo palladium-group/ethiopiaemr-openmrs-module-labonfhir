@@ -33,6 +33,37 @@ public final class LabPaymentStatusExtensionUtil {
 		applyPaymentStatus(serviceRequest, extensionUrl, PENDING_PAYMENT_STATUS);
 	}
 	
+	/**
+	 * Stamps {@code PENDING} on a local ServiceRequest unless the remote LIS resource already has
+	 * {@code PAID} or {@code EXEMPTED}, in which case that status is copied onto the local resource so
+	 * a bundle re-push does not overwrite payment on the LIS.
+	 */
+	public static void applyPendingPaymentStatus(ServiceRequest localServiceRequest, String extensionUrl,
+	        ServiceRequest remoteServiceRequest) {
+		if (preserveRemotePaidOrExempted(localServiceRequest, extensionUrl, remoteServiceRequest)) {
+			return;
+		}
+		applyPendingPaymentStatus(localServiceRequest, extensionUrl);
+	}
+	
+	static boolean preserveRemotePaidOrExempted(ServiceRequest localServiceRequest, String extensionUrl,
+	        ServiceRequest remoteServiceRequest) {
+		if (localServiceRequest == null || remoteServiceRequest == null) {
+			return false;
+		}
+		Extension remoteExtension = remoteServiceRequest.getExtensionByUrl(extensionUrl);
+		if (remoteExtension == null || !(remoteExtension.getValue() instanceof CodeType)) {
+			return false;
+		}
+		String remoteStatus = ((CodeType) remoteExtension.getValue()).getValue();
+		if (!LabPaymentStatusConstants.PAYMENT_STATUS_PAID.equalsIgnoreCase(remoteStatus)
+		        && !LabPaymentStatusConstants.PAYMENT_STATUS_EXEMPTED.equalsIgnoreCase(remoteStatus)) {
+			return false;
+		}
+		applyPaymentStatus(localServiceRequest, extensionUrl, remoteStatus);
+		return true;
+	}
+	
 	public static void applyPaymentStatus(ServiceRequest serviceRequest, String extensionUrl, String statusCode) {
 		String normalizedStatus = statusCode == null ? null : statusCode.trim().toUpperCase();
 		Extension existing = serviceRequest.getExtensionByUrl(extensionUrl);

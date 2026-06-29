@@ -63,4 +63,48 @@ public class LabPaymentStatusExtensionUtilTest {
 		assertNotNull(extension);
 		assertEquals("PAID", ((CodeType) extension.getValue()).getValue());
 	}
+	
+	@Test
+	public void applyPendingPaymentStatus_copiesRemotePaidOntoLocalServiceRequest() {
+		ServiceRequest local = new ServiceRequest();
+		ServiceRequest remote = new ServiceRequest();
+		remote.addExtension().setUrl(EXTENSION_URL).setValue(new CodeType("PAID"));
+		
+		LabPaymentStatusExtensionUtil.applyPendingPaymentStatus(local, EXTENSION_URL, remote);
+		
+		assertEquals("PAID", ((CodeType) local.getExtensionByUrl(EXTENSION_URL).getValue()).getValue());
+	}
+	
+	@Test
+	public void applyPendingPaymentStatus_copiesRemoteExemptedOntoLocalServiceRequest() {
+		ServiceRequest local = new ServiceRequest();
+		ServiceRequest remote = new ServiceRequest();
+		remote.addExtension().setUrl(EXTENSION_URL).setValue(new CodeType("EXEMPTED"));
+		
+		LabPaymentStatusExtensionUtil.applyPendingPaymentStatus(local, EXTENSION_URL, remote);
+		
+		assertEquals("EXEMPTED", ((CodeType) local.getExtensionByUrl(EXTENSION_URL).getValue()).getValue());
+	}
+	
+	@Test
+	public void applyPendingPaymentStatus_stampsPendingWhenRemoteMissing() {
+		ServiceRequest local = new ServiceRequest();
+		
+		LabPaymentStatusExtensionUtil.applyPendingPaymentStatus(local, EXTENSION_URL, null);
+		
+		assertEquals(LabPaymentStatusExtensionUtil.PENDING_PAYMENT_STATUS,
+		    ((CodeType) local.getExtensionByUrl(EXTENSION_URL).getValue()).getValue());
+	}
+	
+	@Test
+	public void applyPendingPaymentStatus_stampsPendingWhenRemoteStillPending() {
+		ServiceRequest local = new ServiceRequest();
+		ServiceRequest remote = new ServiceRequest();
+		remote.addExtension().setUrl(EXTENSION_URL).setValue(new CodeType("PENDING"));
+		
+		LabPaymentStatusExtensionUtil.applyPendingPaymentStatus(local, EXTENSION_URL, remote);
+		
+		assertEquals(LabPaymentStatusExtensionUtil.PENDING_PAYMENT_STATUS,
+		    ((CodeType) local.getExtensionByUrl(EXTENSION_URL).getValue()).getValue());
+	}
 }

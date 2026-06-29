@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.rest.client.api.IGenericClient;
+import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import ca.uhn.fhir.model.api.Include;
 import ca.uhn.fhir.rest.api.server.IBundleProvider;
 import ca.uhn.fhir.rest.param.TokenAndListParam;
@@ -132,8 +134,11 @@ public abstract class LabCreationListener implements EventListener {
 		
 		for (Resource resource : uniqueResources.values()) {
 			if (addPaymentStatusExtension && resource instanceof ServiceRequest) {
-				LabPaymentStatusExtensionUtil.applyPendingPaymentStatus((ServiceRequest) resource,
-				    paymentStatusExtensionUrl);
+				ServiceRequest serviceRequest = (ServiceRequest) resource;
+				String serviceRequestId = serviceRequest.getIdElement().getIdPart();
+				ServiceRequest remoteServiceRequest = readRemoteServiceRequest(serviceRequestId);
+				LabPaymentStatusExtensionUtil.applyPendingPaymentStatus(serviceRequest, paymentStatusExtensionUrl,
+				    remoteServiceRequest);
 			}
 			Bundle.BundleEntryComponent component = transactionBundle.addEntry();
 			component.setResource(resource);
@@ -141,6 +146,24 @@ public abstract class LabCreationListener implements EventListener {
 			        .setUrl(resource.fhirType() + "/" + resource.getIdElement().getIdPart());
 		}
 		return transactionBundle;
+	}
+	
+	ServiceRequest readRemoteServiceRequest(String serviceRequestId) {
+		if (serviceRequestId == null) {
+			return null;
+		}
+		try {
+			IGenericClient client = fhirConfig.getFhirClient();
+			return client.read().resource(ServiceRequest.class).withId(serviceRequestId).execute();
+		}
+		catch (ResourceNotFoundException e) {
+			return null;
+		}
+		catch (Exception e) {
+			log.warn("Could not read remote ServiceRequest/{} before bundle push; defaulting payment status to PENDING",
+			    serviceRequestId, e);
+			return null;
+		}
 	}
 	
 	protected void sendTask(Task task) {
