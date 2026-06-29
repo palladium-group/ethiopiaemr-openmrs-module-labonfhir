@@ -78,6 +78,9 @@ public final class CashierBillReflection {
 	public static String getPaymentStatusCode(Object lineItem) {
 		Object status = invokeGetter(lineItem, "getPaymentStatus");
 		if (status == null) {
+			status = invokeGetter(lineItem, "getStatus");
+		}
+		if (status == null) {
 			return null;
 		}
 		String code = status.toString().trim();

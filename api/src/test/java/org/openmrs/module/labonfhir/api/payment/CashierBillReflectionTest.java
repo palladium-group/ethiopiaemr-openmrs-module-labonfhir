@@ -38,6 +38,18 @@ public class CashierBillReflectionTest {
 		assertEquals("PENDING", CashierBillReflection.captureLinePaymentStatuses(bill).get("line-1"));
 	}
 	
+	@Test
+	public void getPaymentStatusCode_fallsBackToGetStatusWhenPaymentStatusMissing() {
+		FakeStatusOnlyLineItem lineItem = new FakeStatusOnlyLineItem("exempted");
+		assertEquals("EXEMPTED", CashierBillReflection.getPaymentStatusCode(lineItem));
+	}
+	
+	@Test
+	public void getPaymentStatusCode_prefersGetPaymentStatusOverGetStatus() {
+		FakeLineItemWithBothStatuses lineItem = new FakeLineItemWithBothStatuses("PENDING", "PAID");
+		assertEquals("PENDING", CashierBillReflection.getPaymentStatusCode(lineItem));
+	}
+	
 	static final class SaveHolder {
 		
 		public void save(Object bill) {
@@ -81,6 +93,39 @@ public class CashierBillReflectionTest {
 		
 		public Object getOrder() {
 			return order;
+		}
+	}
+	
+	static final class FakeStatusOnlyLineItem {
+		
+		private final String status;
+		
+		FakeStatusOnlyLineItem(String status) {
+			this.status = status;
+		}
+		
+		public String getStatus() {
+			return status;
+		}
+	}
+	
+	static final class FakeLineItemWithBothStatuses {
+		
+		private final String paymentStatus;
+		
+		private final String status;
+		
+		FakeLineItemWithBothStatuses(String paymentStatus, String status) {
+			this.paymentStatus = paymentStatus;
+			this.status = status;
+		}
+		
+		public String getPaymentStatus() {
+			return paymentStatus;
+		}
+		
+		public String getStatus() {
+			return status;
 		}
 	}
 }
