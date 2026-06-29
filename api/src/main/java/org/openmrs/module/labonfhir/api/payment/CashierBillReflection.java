@@ -145,7 +145,7 @@ public final class CashierBillReflection {
 			return false;
 		}
 		Object name = invokeGetter(orderType, "getName");
-		return TEST_ORDER_TYPE_NAME.equals(name);
+		return name != null && TEST_ORDER_TYPE_NAME.equalsIgnoreCase(name.toString());
 	}
 	
 	public static String getOrderUuid(Object lineItem) {

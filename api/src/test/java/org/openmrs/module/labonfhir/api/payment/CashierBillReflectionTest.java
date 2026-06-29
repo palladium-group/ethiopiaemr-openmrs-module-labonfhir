@@ -31,6 +31,12 @@ public class CashierBillReflectionTest {
 	}
 	
 	@Test
+	public void isLabTestOrder_matchesOrderTypeNameCaseInsensitively() {
+		assertTrue(CashierBillReflection.isLabTestOrder(new FakeOrderWithTypeName("test order")));
+		assertTrue(CashierBillReflection.isLabTestOrder(new FakeOrderWithTypeName("TEST ORDER")));
+	}
+	
+	@Test
 	public void captureLinePaymentStatuses_readsLineStatuses() {
 		TestOrder order = new TestOrder();
 		order.setUuid("order-1");
@@ -80,6 +86,32 @@ public class CashierBillReflectionTest {
 	static final class SaveHolder {
 		
 		public void save(Object bill) {
+		}
+	}
+	
+	static final class FakeOrderWithTypeName {
+		
+		private final FakeOrderType orderType;
+		
+		FakeOrderWithTypeName(String orderTypeName) {
+			this.orderType = new FakeOrderType(orderTypeName);
+		}
+		
+		public FakeOrderType getOrderType() {
+			return orderType;
+		}
+	}
+	
+	static final class FakeOrderType {
+		
+		private final String name;
+		
+		FakeOrderType(String name) {
+			this.name = name;
+		}
+		
+		public String getName() {
+			return name;
 		}
 	}
 	
