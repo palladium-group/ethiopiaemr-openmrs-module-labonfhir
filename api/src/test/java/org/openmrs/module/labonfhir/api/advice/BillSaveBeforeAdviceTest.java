@@ -21,8 +21,8 @@ public class BillSaveBeforeAdviceTest {
 	}
 	
 	@Test
-	public void before_capturesInMemoryStatusesForNewBill() throws Throwable {
-		Object lineItem = new FakeLineItem("line-1", "PENDING");
+	public void before_capturesEmptySnapshotForNewBill() throws Throwable {
+		Object lineItem = new FakeLineItem("line-1", "PAID");
 		Object bill = new FakeBill(null, Collections.singletonList(lineItem));
 		Method save = SaveHolder.class.getMethod("save", Object.class);
 		
@@ -30,7 +30,7 @@ public class BillSaveBeforeAdviceTest {
 		
 		Map<String, String> snapshot = BillPaymentSnapshot.getAndClear();
 		assertNotNull(snapshot);
-		org.junit.Assert.assertEquals("PENDING", snapshot.get("line-1"));
+		org.junit.Assert.assertTrue(snapshot.isEmpty());
 	}
 	
 	@Test

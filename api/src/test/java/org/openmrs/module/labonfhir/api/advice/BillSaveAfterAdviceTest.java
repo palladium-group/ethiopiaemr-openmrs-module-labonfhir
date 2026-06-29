@@ -33,6 +33,19 @@ public class BillSaveAfterAdviceTest {
 	}
 	
 	@Test
+	public void shouldSync_whenNewBillLineItemAlreadyPaidOnFirstSave() {
+		Map<String, String> before = Collections.emptyMap();
+		Object bill = billWithLine(testOrderLine(LINE_UUID, "PAID"));
+		
+		List<BillSaveAfterAdvice.PaymentStatusTransition> transitions = BillSaveAfterAdvice
+		        .findPaymentStatusTransitions(before, bill);
+		
+		assertEquals(1, transitions.size());
+		assertEquals(ORDER_UUID, transitions.get(0).orderUuid);
+		assertEquals(LabPaymentStatusConstants.PAYMENT_STATUS_PAID, transitions.get(0).paymentStatusCode);
+	}
+	
+	@Test
 	public void shouldNotSync_whenAlreadyPaid() {
 		Map<String, String> before = Collections.singletonMap(LINE_UUID, "PAID");
 		Object bill = billWithLine(testOrderLine(LINE_UUID, "PAID"));

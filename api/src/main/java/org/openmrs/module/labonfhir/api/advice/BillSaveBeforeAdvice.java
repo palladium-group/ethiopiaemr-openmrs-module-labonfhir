@@ -10,6 +10,7 @@
 package org.openmrs.module.labonfhir.api.advice;
 
 import java.lang.reflect.Method;
+import java.util.Collections;
 import java.util.Map;
 
 import org.openmrs.api.context.Context;
@@ -30,7 +31,14 @@ public class BillSaveBeforeAdvice implements MethodBeforeAdvice {
 			return;
 		}
 		Object incomingBill = args[0];
-		Map<String, String> persistedStatuses = loadPersistedStatuses(CashierBillReflection.getBillId(incomingBill));
+		Integer billId = CashierBillReflection.getBillId(incomingBill);
+		if (billId == null) {
+			// New bill: treat all line items as unpaid in the before snapshot so a single save
+			// that creates and pays in one step still syncs to FHIR.
+			BillPaymentSnapshot.capture(Collections.emptyMap());
+			return;
+		}
+		Map<String, String> persistedStatuses = loadPersistedLineItemStatuses(billId);
 		if (persistedStatuses.isEmpty()) {
 			BillPaymentSnapshot.capture(CashierBillReflection.captureLinePaymentStatuses(incomingBill));
 		} else {
@@ -38,7 +46,7 @@ public class BillSaveBeforeAdvice implements MethodBeforeAdvice {
 		}
 	}
 	
-	private static Map<String, String> loadPersistedStatuses(Integer billId) {
+	private static Map<String, String> loadPersistedLineItemStatuses(Integer billId) {
 		try {
 			BillPaymentSnapshotService snapshotService = Context.getService(BillPaymentSnapshotService.class);
 			if (snapshotService == null) {
