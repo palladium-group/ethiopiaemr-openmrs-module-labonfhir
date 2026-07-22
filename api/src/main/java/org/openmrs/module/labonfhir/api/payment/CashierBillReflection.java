@@ -91,11 +91,7 @@ public final class CashierBillReflection {
 	}
 	
 	public static String getPaymentStatusCode(Object lineItem) {
-		Object status = invokeGetter(lineItem, "getPaymentStatus");
-		if (status == null) {
-			status = invokeGetter(lineItem, "getStatus");
-		}
-		return extractStatusCode(status);
+		return extractStatusCode(invokeGetter(lineItem, "getPaymentStatus"));
 	}
 	
 	static String extractStatusCode(Object status) {

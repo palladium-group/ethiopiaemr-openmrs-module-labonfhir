@@ -43,27 +43,10 @@ public class BillPaymentSnapshotServiceImpl extends BaseOpenmrsService implement
 		FlushMode originalFlushMode = session.getHibernateFlushMode();
 		session.setHibernateFlushMode(FlushMode.MANUAL);
 		try {
-			Map<String, String> statuses = queryLineItemStatuses(session, "payment_status", billId);
-			if (!statuses.isEmpty()) {
-				return statuses;
-			}
-			return queryLineItemStatuses(session, "status", billId);
-		}
-		catch (RuntimeException e) {
-			log.warn("Unable to load persisted payment statuses for bill id " + billId, e);
-			return Collections.emptyMap();
-		}
-		finally {
-			session.setHibernateFlushMode(originalFlushMode);
-		}
-	}
-	
-	private Map<String, String> queryLineItemStatuses(Session session, String statusColumn, Integer billId) {
-		try {
 			@SuppressWarnings("unchecked")
 			List<Object[]> rows = session
-			        .createNativeQuery("SELECT uuid, " + statusColumn
-			                + " FROM cashier_bill_line_item WHERE bill_id = :billId AND voided = 0")
+			        .createNativeQuery(
+			            "SELECT uuid, payment_status FROM cashier_bill_line_item WHERE bill_id = :billId AND voided = 0")
 			        .setParameter("billId", billId).list();
 			Map<String, String> statuses = new HashMap<>();
 			for (Object[] row : rows) {
@@ -74,8 +57,11 @@ public class BillPaymentSnapshotServiceImpl extends BaseOpenmrsService implement
 			return statuses;
 		}
 		catch (RuntimeException e) {
-			log.debug("Payment status column '" + statusColumn + "' unavailable for bill id " + billId, e);
+			log.warn("Unable to load persisted payment statuses for bill id " + billId, e);
 			return Collections.emptyMap();
+		}
+		finally {
+			session.setHibernateFlushMode(originalFlushMode);
 		}
 	}
 }

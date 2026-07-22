@@ -2,6 +2,7 @@ package org.openmrs.module.labonfhir.api.payment;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Method;
@@ -45,15 +46,8 @@ public class CashierBillReflectionTest {
 	}
 	
 	@Test
-	public void getPaymentStatusCode_fallsBackToGetStatusWhenPaymentStatusMissing() {
-		FakeStatusOnlyLineItem lineItem = new FakeStatusOnlyLineItem("exempted");
-		assertEquals("EXEMPTED", CashierBillReflection.getPaymentStatusCode(lineItem));
-	}
-	
-	@Test
-	public void getPaymentStatusCode_prefersGetPaymentStatusOverGetStatus() {
-		FakeLineItemWithBothStatuses lineItem = new FakeLineItemWithBothStatuses("PENDING", "PAID");
-		assertEquals("PENDING", CashierBillReflection.getPaymentStatusCode(lineItem));
+	public void getPaymentStatusCode_returnsNullWhenPaymentStatusMissing() {
+		assertNull(CashierBillReflection.getPaymentStatusCode(new FakeStatusOnlyLineItem("exempted")));
 	}
 	
 	@Test
@@ -161,26 +155,6 @@ public class CashierBillReflectionTest {
 		
 		FakeStatusOnlyLineItem(String status) {
 			this.status = status;
-		}
-		
-		public String getStatus() {
-			return status;
-		}
-	}
-	
-	static final class FakeLineItemWithBothStatuses {
-		
-		private final String paymentStatus;
-		
-		private final String status;
-		
-		FakeLineItemWithBothStatuses(String paymentStatus, String status) {
-			this.paymentStatus = paymentStatus;
-			this.status = status;
-		}
-		
-		public String getPaymentStatus() {
-			return paymentStatus;
 		}
 		
 		public String getStatus() {

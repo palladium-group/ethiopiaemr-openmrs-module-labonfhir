@@ -35,6 +35,7 @@ public class BillPaymentSnapshotServiceImplTest {
 	public void setUp() throws Exception {
 		service = new BillPaymentSnapshotServiceImpl();
 		flushMode = FlushMode.AUTO;
+		queryResults.clear();
 		session = newSessionProxy();
 		sessionFactory = newSessionFactoryProxy(session);
 		inject(service, "sessionFactory", sessionFactory);
@@ -63,17 +64,15 @@ public class BillPaymentSnapshotServiceImplTest {
 	}
 	
 	@Test
-	public void loadPersistedLineItemStatuses_fallsBackToStatusColumn() {
+	public void loadPersistedLineItemStatuses_returnsEmptyWhenNoRows() {
 		queryResults.put("payment_status", Collections.emptyList());
-		queryResults.put(", status", Collections.singletonList(new Object[] { "line-2", "paid" }));
 		
-		Map<String, String> statuses = service.loadPersistedLineItemStatuses(BILL_ID);
-		
-		assertEquals("PAID", statuses.get("line-2"));
+		assertTrue(service.loadPersistedLineItemStatuses(BILL_ID).isEmpty());
+		assertEquals(FlushMode.AUTO, flushMode);
 	}
 	
 	@Test
-	public void loadPersistedLineItemStatuses_returnsEmptyWhenQueriesFail() {
+	public void loadPersistedLineItemStatuses_returnsEmptyWhenQueryFails() {
 		queryResults.put("payment_status", null);
 		
 		assertTrue(service.loadPersistedLineItemStatuses(BILL_ID).isEmpty());
