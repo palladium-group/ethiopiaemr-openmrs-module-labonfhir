@@ -255,7 +255,7 @@
         </snapshotRepository>
   </distributionManagement>
   <properties>
-    <fhir2Version>2.2.0</fhir2Version>
+    <fhir2Version>2.9.0-SNAPSHOT</fhir2Version>
     <restVersion>2.26.0</restVersion>
     <maven.compiler.source>11</maven.compiler.source>
     <maven.compiler.target>11</maven.compiler.target>
