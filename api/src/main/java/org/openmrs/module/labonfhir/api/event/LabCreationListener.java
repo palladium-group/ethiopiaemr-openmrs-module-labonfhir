@@ -21,6 +21,7 @@ import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
@@ -28,6 +29,8 @@ import org.hl7.fhir.r4.model.Task;
 import org.openmrs.Diagnosis;
 import org.openmrs.Encounter;
 import org.openmrs.PersonAttribute;
+import org.openmrs.Provider;
+import org.openmrs.ProviderAttribute;
 import org.openmrs.api.DiagnosisService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.Daemon;
@@ -62,6 +65,14 @@ public abstract class LabCreationListener implements EventListener {
 	private static final String NEXT_OF_KIN_NAME_ATTRIBUTE = "Next of kin name";
 	
 	private static final String NEXT_OF_KIN_PHONE_ATTRIBUTE = "Next of kin contact";
+	
+	// The User Management "Phone number" writes the requester phone to the provider attribute
+	// "Provider Telephone" on every create AND edit; it only writes the person attribute
+	// "Telephone contact" when a brand-new person is created. So read the provider attribute
+	// first (canonical) and fall back to the person attribute.
+	private static final String PROVIDER_PHONE_ATTRIBUTE = "Provider Telephone";
+	
+	private static final String PROVIDER_PHONE_PERSON_FALLBACK = "Telephone contact";
 	
 	private DaemonToken daemonToken;
 	
@@ -175,6 +186,9 @@ public abstract class LabCreationListener implements EventListener {
 			if (resource instanceof Patient) {
 				addEmergencyContact((Patient) resource);
 			}
+			if (resource instanceof Practitioner) {
+				addProviderPhone((Practitioner) resource);
+			}
 			Bundle.BundleEntryComponent component = transactionBundle.addEntry();
 			component.setResource(resource);
 			component.getRequest().setMethod(Bundle.HTTPVerb.PUT)
@@ -273,6 +287,50 @@ public abstract class LabCreationListener implements EventListener {
 			return null;
 		}
 		return attribute.getValue().trim();
+	}
+	
+	/**
+	 * Adds the ordering provider's (requester's) phone to the pushed Practitioner as
+	 * Practitioner.telecom (PHONE, use=WORK). Reads the "Provider Telephone" provider attribute (what
+	 * User Management writes on every create/edit), falling back to the person "Telephone contact"
+	 * attribute (only set when a new person is created). The LIS captures telecom into the provider
+	 * record and shows it as the requester phone. No-op when no phone is set or on failure.
+	 */
+	void addProviderPhone(Practitioner fhirPractitioner) {
+		try {
+			Provider provider = Context.getProviderService().getProviderByUuid(fhirPractitioner.getIdElement().getIdPart());
+			if (provider == null) {
+				return;
+			}
+			String phone = null;
+			for (ProviderAttribute attribute : provider.getActiveAttributes()) {
+				if (attribute.getAttributeType() != null
+				        && PROVIDER_PHONE_ATTRIBUTE.equalsIgnoreCase(attribute.getAttributeType().getName())
+				        && attribute.getValueReference() != null && !attribute.getValueReference().trim().isEmpty()) {
+					phone = attribute.getValueReference().trim();
+					break;
+				}
+			}
+			if (phone == null && provider.getPerson() != null) {
+				PersonAttribute personPhone = provider.getPerson().getAttribute(PROVIDER_PHONE_PERSON_FALLBACK);
+				if (personPhone != null && personPhone.getValue() != null && !personPhone.getValue().trim().isEmpty()) {
+					phone = personPhone.getValue().trim();
+				}
+			}
+			if (phone == null) {
+				return;
+			}
+			boolean alreadyHasPhone = fhirPractitioner.getTelecom().stream()
+			        .anyMatch(t -> ContactPoint.ContactPointSystem.PHONE.equals(t.getSystem()));
+			if (alreadyHasPhone) {
+				return;
+			}
+			fhirPractitioner.addTelecom(new ContactPoint().setSystem(ContactPoint.ContactPointSystem.PHONE)
+			        .setUse(ContactPoint.ContactPointUse.WORK).setValue(phone));
+		}
+		catch (Exception e) {
+			log.warn("Could not add requester phone for practitioner {}", fhirPractitioner.getIdElement().getIdPart(), e);
+		}
 	}
 	
 	ServiceRequest readRemoteServiceRequest(String serviceRequestId) {
