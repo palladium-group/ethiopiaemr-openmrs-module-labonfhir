@@ -18,12 +18,16 @@ import ca.uhn.fhir.rest.param.TokenParam;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.Task;
 import org.openmrs.Diagnosis;
 import org.openmrs.Encounter;
+import org.openmrs.PersonAttribute;
 import org.openmrs.api.DiagnosisService;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.context.Daemon;
@@ -52,6 +56,12 @@ public abstract class LabCreationListener implements EventListener {
 	
 	// Static lock to prevent parallel threads from creating race conditions at the LIS
 	private static final Object syncLock = new Object();
+	
+	// OpenMRS person-attribute type names holding the patient's emergency contact
+	// (next of kin). Matched by name, mirroring how the LIS matches "Telephone contact".
+	private static final String NEXT_OF_KIN_NAME_ATTRIBUTE = "Next of kin name";
+	
+	private static final String NEXT_OF_KIN_PHONE_ATTRIBUTE = "Next of kin contact";
 	
 	private DaemonToken daemonToken;
 	
@@ -162,6 +172,9 @@ public abstract class LabCreationListener implements EventListener {
 					    remoteServiceRequest);
 				}
 			}
+			if (resource instanceof Patient) {
+				addEmergencyContact((Patient) resource);
+			}
 			Bundle.BundleEntryComponent component = transactionBundle.addEntry();
 			component.setResource(resource);
 			component.getRequest().setMethod(Bundle.HTTPVerb.PUT)
@@ -219,6 +232,47 @@ public abstract class LabCreationListener implements EventListener {
 				serviceRequest.addReasonReference(new Reference(reference).setType(FhirConstants.CONDITION));
 			}
 		}
+	}
+	
+	/**
+	 * Adds the patient's emergency contact (next of kin) to the pushed Patient as a standard FHIR
+	 * Patient.contact (name + phone), read from the OpenMRS person attributes. Patient.contact is the
+	 * FHIR-standard place for an emergency contact and is what the LIS reads. No-op when neither name
+	 * nor phone is recorded, or on any failure.
+	 */
+	void addEmergencyContact(Patient fhirPatient) {
+		try {
+			org.openmrs.Patient omrsPatient = Context.getPatientService()
+			        .getPatientByUuid(fhirPatient.getIdElement().getIdPart());
+			if (omrsPatient == null) {
+				return;
+			}
+			String contactName = attributeValue(omrsPatient, NEXT_OF_KIN_NAME_ATTRIBUTE);
+			String contactPhone = attributeValue(omrsPatient, NEXT_OF_KIN_PHONE_ATTRIBUTE);
+			if (contactName == null && contactPhone == null) {
+				return;
+			}
+			Patient.ContactComponent contact = new Patient.ContactComponent();
+			if (contactName != null) {
+				contact.setName(new HumanName().setText(contactName).setFamily(contactName));
+			}
+			if (contactPhone != null) {
+				contact.addTelecom(
+				    new ContactPoint().setSystem(ContactPoint.ContactPointSystem.PHONE).setValue(contactPhone));
+			}
+			fhirPatient.addContact(contact);
+		}
+		catch (Exception e) {
+			log.warn("Could not add emergency contact for patient {}", fhirPatient.getIdElement().getIdPart(), e);
+		}
+	}
+	
+	private String attributeValue(org.openmrs.Patient omrsPatient, String attributeTypeName) {
+		PersonAttribute attribute = omrsPatient.getAttribute(attributeTypeName);
+		if (attribute == null || attribute.getValue() == null || attribute.getValue().trim().isEmpty()) {
+			return null;
+		}
+		return attribute.getValue().trim();
 	}
 	
 	ServiceRequest readRemoteServiceRequest(String serviceRequestId) {
