@@ -342,6 +342,10 @@ public class FetchTaskUpdates extends AbstractTask implements ApplicationContext
 							}
 							diagnosticReport.setResult(results);
 							diagnosticReport.setEncounter(encounterReference);
+							// OpenELIS basedOn points at an OpenELIS-only per-analysis ServiceRequest.
+							// fhir2 4.x requires basedOn to resolve to a local OpenMRS Order; reuse
+							// the same OpenMRS ServiceRequest references already applied to Observations.
+							diagnosticReport.setBasedOn(basedOn);
 							diagnosticReport = diagnosticReportService.create(diagnosticReport);
 							openmrsTask.addOutput()
 							        .setValue(new Reference().setType(FhirConstants.DIAGNOSTIC_REPORT)
@@ -352,7 +356,10 @@ public class FetchTaskUpdates extends AbstractTask implements ApplicationContext
 					}
 				}
 			}
-			catch (Exception e) {}
+			catch (Exception e) {
+				log.error("Could not update Task output for OpenMRS Task " + openmrsTask.getId() + ": " + e.toString()
+				        + getStackTrace(e));
+			}
 		}
 		return taskOutPutUpdated;
 	}
