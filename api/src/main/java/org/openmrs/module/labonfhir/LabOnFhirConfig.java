@@ -12,7 +12,11 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.Certificate;
+import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.logging.Log;
@@ -76,6 +80,15 @@ public class LabOnFhirConfig implements ApplicationContextAware {
 	public static final String GP_ADD_PAYMENT_STATUS_EXTENSION = "ethiopiaemr-labonfhir.addPaymentStatusExtension";
 	
 	public static final String GP_SYNC_LAB_PAYMENT_STATUS_TO_FHIR = "ethiopiaemr-labonfhir.syncLabPaymentStatusToFhir";
+	
+	// Comma-separated UUIDs of O3 (form-engine) special-order forms (pathology, GeneXpert, microbiology,
+	// ...). When an order's encounter was created by one of these forms, its context observations are
+	// pushed to the LIS as FHIR Observations linked via ServiceRequest.supportingInfo.
+	public static final String GP_SPECIAL_ORDER_FORM_UUIDS = "ethiopiaemr-labonfhir.specialOrderFormUuids";
+	
+	// Legacy single-form property. Still read as a fallback so upgrades keep working until the value is
+	// moved into specialOrderFormUuids.
+	public static final String GP_PATHOLOGY_FORM_UUID = "ethiopiaemr-labonfhir.pathologyFormUuid";
 	
 	public static final String DEFAULT_PAYMENT_STATUS_EXTENSION_URL = "https://palladiumethiopia.com/fhir/ext/payment-status";
 	
@@ -167,6 +180,30 @@ public class LabOnFhirConfig implements ApplicationContextAware {
 	
 	public String getLabUpdateTriggerObject() {
 		return administrationService.getGlobalProperty(GP_LAB_UPDATE_TRIGGER_OBJECT, "Encounter");
+	}
+	
+	/**
+	 * Form UUIDs whose encounter observations should be pushed as special-order context (pathology,
+	 * GeneXpert, microbiology, ...). Combines {@link #GP_SPECIAL_ORDER_FORM_UUIDS} with the legacy
+	 * {@link #GP_PATHOLOGY_FORM_UUID} so existing deployments keep working after the rename.
+	 */
+	public List<String> getSpecialOrderFormUuids() {
+		Set<String> uuids = new LinkedHashSet<>();
+		addCommaSeparatedUuids(uuids, administrationService.getGlobalProperty(GP_SPECIAL_ORDER_FORM_UUIDS, ""));
+		addCommaSeparatedUuids(uuids, administrationService.getGlobalProperty(GP_PATHOLOGY_FORM_UUID, ""));
+		return new ArrayList<>(uuids);
+	}
+	
+	private void addCommaSeparatedUuids(Set<String> target, String raw) {
+		if (StringUtils.isBlank(raw)) {
+			return;
+		}
+		for (String part : raw.split(",")) {
+			String trimmed = part.trim();
+			if (!trimmed.isEmpty()) {
+				target.add(trimmed);
+			}
+		}
 	}
 	
 	public Boolean filterOrderByTestUuuids() {
