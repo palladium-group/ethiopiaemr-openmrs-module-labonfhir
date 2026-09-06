@@ -63,7 +63,7 @@
 			observations are pushed to the LIS as FHIR Observations linked to the order via
 			ServiceRequest.supportingInfo.
 		</description>
-		<defaultValue>a1b2c3d4-1111-4a2b-8c3d-0e1f2a3b4c5d</defaultValue>
+		<defaultValue>a2b3c4d5-2222-4a2b-8c3d-0e1f2a3b4c5d,a3b4c5d6-3333-4a2b-8c3d-0e1f2a3b4c5d</defaultValue>
 	</globalProperty>
 	<globalProperty>
 		<property>@MODULE_ID@.lisUserUuid</property>
