@@ -58,7 +58,7 @@
 	</globalProperty>
 	<globalProperty>
 		<property>@MODULE_ID@.specialOrderFormUuids</property>
-		<description>Comma-separated UUIDs of O3 (form-engine) special-order forms (pathology, GeneXpert,
+		<description>Comma-separated UUIDs of O3 (form-engine) special-order forms (Histopathology, Cytopathology, GeneXpert,
 			microbiology, ...). When an order's encounter was created by one of these forms, its context
 			observations are pushed to the LIS as FHIR Observations linked to the order via
 			ServiceRequest.supportingInfo.
