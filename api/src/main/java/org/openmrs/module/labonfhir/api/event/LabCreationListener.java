@@ -2,6 +2,7 @@ package org.openmrs.module.labonfhir.api.event;
 
 import javax.jms.Message;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -20,6 +21,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Reference;
@@ -28,6 +30,7 @@ import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.Task;
 import org.openmrs.Diagnosis;
 import org.openmrs.Encounter;
+import org.openmrs.Obs;
 import org.openmrs.PersonAttribute;
 import org.openmrs.Provider;
 import org.openmrs.ProviderAttribute;
@@ -41,6 +44,7 @@ import org.openmrs.module.fhir2.api.FhirLocationService;
 import org.openmrs.module.fhir2.api.FhirPractitionerService;
 import org.openmrs.module.fhir2.api.FhirTaskService;
 import org.openmrs.module.fhir2.api.translators.DiagnosisTranslator;
+import org.openmrs.module.fhir2.api.translators.ObservationTranslator;
 import org.openmrs.module.fhir2.api.util.FhirUtils;
 import org.openmrs.module.labonfhir.FhirConfig;
 import org.openmrs.module.labonfhir.LabOnFhirConfig;
@@ -101,6 +105,9 @@ public abstract class LabCreationListener implements EventListener {
 	
 	@Autowired
 	private DiagnosisTranslator diagnosisTranslator;
+	
+	@Autowired
+	private ObservationTranslator observationTranslator;
 	
 	public DaemonToken getDaemonToken() {
 		return daemonToken;
@@ -172,10 +179,20 @@ public abstract class LabCreationListener implements EventListener {
 			uniqueResources.put(diagnosis.fhirType() + "/" + diagnosis.getIdElement().getIdPart(), diagnosis);
 		}
 		
+		// For special orders (pathology, GeneXpert, microbiology, ...), carry the order-form context
+		// Observations so the LIS can attach them to the case. Inserted into uniqueResources (same
+		// dedupe map as every other entry) so a duplicate Observation UUID cannot produce two
+		// PUT Observation/{id} transaction entries.
+		List<Observation> specialOrderContextObservations = getSpecialOrderContextObservations(task);
+		for (Observation observation : specialOrderContextObservations) {
+			uniqueResources.put(FhirConstants.OBSERVATION + "/" + observation.getIdElement().getIdPart(), observation);
+		}
+		
 		for (Resource resource : uniqueResources.values()) {
 			if (resource instanceof ServiceRequest) {
 				ServiceRequest serviceRequest = (ServiceRequest) resource;
 				addDiagnosisReasonReferences(serviceRequest, referringDiagnoses);
+				addSupportingInfoReferences(serviceRequest, specialOrderContextObservations);
 				if (addPaymentStatusExtension) {
 					String serviceRequestId = serviceRequest.getIdElement().getIdPart();
 					ServiceRequest remoteServiceRequest = readRemoteServiceRequest(serviceRequestId);
@@ -194,7 +211,75 @@ public abstract class LabCreationListener implements EventListener {
 			component.getRequest().setMethod(Bundle.HTTPVerb.PUT)
 			        .setUrl(resource.fhirType() + "/" + resource.getIdElement().getIdPart());
 		}
+		
 		return transactionBundle;
+	}
+	
+	/**
+	 * For special orders (pathology, GeneXpert, microbiology, ...), resolve the order-form context
+	 * Observations that the O3 form-engine recorded on the order's encounter. Callers insert them into
+	 * the transaction's resource-dedupe map and link them to the order via
+	 * {@link ServiceRequest#addSupportingInfo(Reference)}. Gated by the configured special-order form
+	 * UUIDs ({@link LabOnFhirConfig#GP_SPECIAL_ORDER_FORM_UUIDS}) so ordinary lab orders are
+	 * unaffected. Returns an empty list when unconfigured, when the order's encounter form is not
+	 * listed, or on any failure (never blocks the order push).
+	 */
+	List<Observation> getSpecialOrderContextObservations(Task task) {
+		List<String> specialOrderFormUuids = config.getSpecialOrderFormUuids();
+		if (specialOrderFormUuids.isEmpty()) {
+			return new ArrayList<>();
+		}
+		try {
+			if (task.getEncounter() == null || task.getEncounter().getReference() == null) {
+				return new ArrayList<>();
+			}
+			String encounterUuid = FhirUtils.referenceToId(task.getEncounter().getReference()).orElse(null);
+			if (encounterUuid == null) {
+				return new ArrayList<>();
+			}
+			Encounter encounter = Context.getEncounterService().getEncounterByUuid(encounterUuid);
+			return getSpecialOrderContextObservations(encounter, specialOrderFormUuids);
+		}
+		catch (Exception e) {
+			log.warn("Could not resolve special-order context observations for task {}", task.getIdElement().getIdPart(), e);
+			return new ArrayList<>();
+		}
+	}
+	
+	/**
+	 * Context-free core of {@link #getSpecialOrderContextObservations(Task)}: given the
+	 * already-resolved order encounter, translate its (non-voided) context Observations.
+	 * Package-private for unit testing. Returns an empty list unless the encounter was created by one
+	 * of the configured special- order forms.
+	 */
+	List<Observation> getSpecialOrderContextObservations(Encounter encounter, Collection<String> specialOrderFormUuids) {
+		List<Observation> contextObservations = new ArrayList<>();
+		if (encounter == null || encounter.getForm() == null || specialOrderFormUuids == null
+		        || specialOrderFormUuids.isEmpty() || !specialOrderFormUuids.contains(encounter.getForm().getUuid())) {
+			return contextObservations;
+		}
+		
+		for (Obs obs : encounter.getObs()) {
+			if (obs.getVoided() != null && obs.getVoided()) {
+				continue;
+			}
+			Observation observation = observationTranslator.toFhirResource(obs);
+			if (observation != null && observation.getIdElement().getIdPart() != null) {
+				contextObservations.add(observation);
+			}
+		}
+		return contextObservations;
+	}
+	
+	void addSupportingInfoReferences(ServiceRequest serviceRequest, List<Observation> observations) {
+		for (Observation observation : observations) {
+			String reference = FhirConstants.OBSERVATION + "/" + observation.getIdElement().getIdPart();
+			boolean alreadyLinked = serviceRequest.getSupportingInfo().stream()
+			        .anyMatch(ref -> reference.equals(ref.getReference()));
+			if (!alreadyLinked) {
+				serviceRequest.addSupportingInfo(new Reference(reference).setType(FhirConstants.OBSERVATION));
+			}
+		}
 	}
 	
 	/**

@@ -48,6 +48,7 @@ Configure the Following Global Properties Required By the Lab on Fhir Module
 * `ethiopiaemr-labonfhir.paymentStatusExtensionUrl` , FHIR extension URL used for lab order payment status on ServiceRequest resources (default: `https://palladiumethiopia.com/fhir/ext/payment-status`). Must match the URL configured on the LIS.
 * `ethiopiaemr-labonfhir.addPaymentStatusExtension` , When true, stamps new lab ServiceRequest pushes with payment status `PENDING` unless the resource already has `PAID` or `EXEMPTED` (default: true)
 * `ethiopiaemr-labonfhir.syncLabPaymentStatusToFhir` , When true, syncs Cashier bill line-item payment transitions (`PAID`/`EXEMPTED`) to the remote LIS via `PUT ServiceRequest/{orderUuid}` (default: true). Requires KenyaEMR Cashier at runtime and LIS support for the payment-status extension.
+* `ethiopiaemr-labonfhir.specialOrderFormUuids` , Comma-separated UUIDs of O3 special-order forms (Histopathology, Cytopathology, GeneXpert, microbiology, ...). Form context obs are pushed to the LIS via `ServiceRequest.supportingInfo`. Legacy `pathologyFormUuid` is still read as a fallback.
   
 See the EMR-LIS Exhange [demo video](https://www.youtube.com/watch?v=LsHhDrrlvKw) using the Lab on FHIR module
 
