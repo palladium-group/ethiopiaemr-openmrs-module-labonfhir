@@ -32,7 +32,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.IUpdateTyped;
 import ca.uhn.fhir.rest.server.exceptions.PreconditionFailedException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceVersionConflictException;
@@ -45,8 +44,6 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 	private static final int SHUTDOWN_TIMEOUT_SECONDS = 5;
 	
 	private static volatile ScheduledExecutorService retryScheduler;
-	
-	private static final String IF_MATCH_HEADER = "If-Match";
 	
 	protected final Log log = LogFactory.getLog(getClass());
 	
@@ -139,14 +136,16 @@ public class LabPaymentStatusSyncServiceImpl extends BaseOpenmrsService implemen
 	}
 	
 	private void updateServiceRequest(IGenericClient client, ServiceRequest serviceRequest, String orderUuid) {
-		IUpdateTyped update = client.update().resource(serviceRequest);
+		// The HAPI client sends If-Match from the resource id's version. Adding another If-Match header
+		// makes the request carry two, which the proxy in front of the LIS rejects with 400.
 		String versionId = resolveVersionId(serviceRequest);
 		if (StringUtils.isNotBlank(versionId)) {
-			update.withAdditionalHeader(IF_MATCH_HEADER, "W/\"" + versionId + "\"").execute();
-			return;
+			serviceRequest.setId(serviceRequest.getIdElement().withVersion(versionId));
+		} else {
+			log.warn("Remote LIS ServiceRequest/" + orderUuid + " has no version id; updating without optimistic lock");
+			serviceRequest.setId(serviceRequest.getIdElement().toVersionless());
 		}
-		log.warn("Remote LIS ServiceRequest/" + orderUuid + " has no version id; updating without optimistic lock");
-		update.execute();
+		client.update().resource(serviceRequest).execute();
 	}
 	
 	static String resolveVersionId(ServiceRequest serviceRequest) {
