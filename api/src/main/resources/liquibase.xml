@@ -133,6 +133,22 @@
             </where>
         </update>
     </changeSet>
+    <changeSet id="remove-labonfhir-secrets-from-global-properties-2026-12-24" author="ethiopiaemr">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="global_property"/>
+        </preConditions>
+        <comment>Remove LIS and keystore passwords from global properties. They are read from environment variables or runtime properties and must not remain visible in the admin UI.</comment>
+        <sql>
+            DELETE FROM global_property WHERE property IN (
+                'ethiopiaemr-labonfhir.password',
+                'ethiopiaemr-labonfhir.keystorepassword',
+                'ethiopiaemr-labonfhir.truststorepassword',
+                'labonfhir.password',
+                'labonfhir.keystorepassword',
+                'labonfhir.truststorepassword'
+            )
+        </sql>
+    </changeSet>
 </databaseChangeLog>
 
 
