@@ -33,13 +33,16 @@ Configure the Following Global Properties Required By the Lab on Fhir Module
 * `ethiopiaemr-labonfhir.lisUrl` ,The URL for the OpenELIS system to communicate with
 * `ethiopiaemr-labonfhir.lisUserUuid` ,UUID for the service user that represents OpenELIS
 * `ethiopiaemr-labonfhir.truststorePath` , Path to truststore for HttpClient
-* `ethiopiaemr-labonfhir.truststorepassword` , Truststore password , You can also set this through the `OMRS_EXTRA_LABONFHIR_TRUSTSTOREPASSWORD` env variable
 * `ethiopiaemr-labonfhir.keystorePath` , Path to keystore for HttpClient
-* `ethiopiaemr-labonfhir.keystorepassword` , Keystore password .You can also set this through the `OMRS_EXTRA_LABONFHIR_KEYSTOREPASSWORD` env Variable
 * `ethiopiaemr-labonfhir.activateFhirPush` ,Switches on/off the FHIR Push Functionality with in the module to an external LIS
 * `ethiopiaemr-labonfhir.authType` , The HTTP Auth type to support .Either SSL or Basic
 * `ethiopiaemr-labonfhir.username`  ,User name for HTTP Basic Auth with the LIS ,You can also set this through the `OMRS_EXTRA_LABONFHIR_USERNAME` env variable
-* `ethiopiaemr-labonfhir.password`  ,Password for HTTP Basic Auth with the LIS. You can also set this through `OMRS_EXTRA_LABONFHIR_PASSWORD` env Variable
+
+LIS and keystore passwords are secrets. They are read from environment variables, with a runtime-property fallback, and they are not global properties:
+
+* `LABONFHIR_PASSWORD` (runtime fallback `ethiopiaemr-labonfhir.password`) , Password for HTTP Basic Auth with the LIS
+* `LABONFHIR_KEYSTORE_PASSWORD` (runtime fallback `ethiopiaemr-labonfhir.keystorepassword`) , Keystore password
+* `LABONFHIR_TRUSTSTORE_PASSWORD` (runtime fallback `ethiopiaemr-labonfhir.truststorepassword`) , Truststore password
 * `ethiopiaemr-labonfhir.filterOrderBytestUuids` ,Allows filtering Oders by Test Uuuids- either true or false
 * `ethiopiaemr-labonfhir.orderTestUuids` ,Concept UUIDs to filter by for Test Orders that get sent to the LIS
 * `ethiopiaemr-labonfhir.labUpdateTriggerObject` ,The OpenMRS object type that should trigger LIS synchronization - either Encounter or Order

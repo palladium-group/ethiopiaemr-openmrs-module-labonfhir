@@ -45,11 +45,15 @@ public class LabOnFhirConfig implements ApplicationContextAware {
 	
 	public static final String GP_KEYSTORE_PATH = "ethiopiaemr-labonfhir.keystorePath";
 	
-	public static final String GP_KEYSTORE_PASSWORD = "ethiopiaemr-labonfhir.keystorepassword";
+	public static final String ENV_KEYSTORE_PASSWORD = "LABONFHIR_KEYSTORE_PASSWORD";
+	
+	public static final String RUNTIME_KEYSTORE_PASSWORD = "ethiopiaemr-labonfhir.keystorepassword";
 	
 	public static final String GP_TRUSTSTORE_PATH = "ethiopiaemr-labonfhir.truststorePath";
 	
-	public static final String GP_TRUSTSTORE_PASSWORD = "ethiopiaemr-labonfhir.truststorepassword";
+	public static final String ENV_TRUSTSTORE_PASSWORD = "LABONFHIR_TRUSTSTORE_PASSWORD";
+	
+	public static final String RUNTIME_TRUSTSTORE_PASSWORD = "ethiopiaemr-labonfhir.truststorepassword";
 	
 	public static final String GP_ACTIVATE_FHIR_PUSH = "ethiopiaemr-labonfhir.activateFhirPush";
 	
@@ -59,7 +63,9 @@ public class LabOnFhirConfig implements ApplicationContextAware {
 	
 	public static final String GP_USER_NAME = "ethiopiaemr-labonfhir.username";
 	
-	public static final String GP_PASSWORD = "ethiopiaemr-labonfhir.password";
+	public static final String ENV_PASSWORD = "LABONFHIR_PASSWORD";
+	
+	public static final String RUNTIME_PASSWORD = "ethiopiaemr-labonfhir.password";
 	
 	public static final String GP_PATIENT_IDENTIFIER_UUID = "ethiopiaemr-labonfhir.openmrsPatientIdentifier.uuid";
 	
@@ -119,9 +125,9 @@ public class LabOnFhirConfig implements ApplicationContextAware {
 		try {
 			if (administrationService.getGlobalProperty(GP_KEYSTORE_PATH) != null
 			        && !administrationService.getGlobalProperty(GP_KEYSTORE_PATH).isEmpty()) {
-				String keyPassword = ConfigUtil.getProperty(GP_KEYSTORE_PASSWORD);
+				String keyPassword = getKeystorePassword();
 				File truststoreFile = new File(administrationService.getGlobalProperty(GP_TRUSTSTORE_PATH));
-				String truststorePassword = ConfigUtil.getProperty(GP_TRUSTSTORE_PASSWORD);
+				String truststorePassword = getTruststorePassword();
 				
 				KeyStore keystore = loadKeystore(administrationService.getGlobalProperty(GP_KEYSTORE_PATH));
 				
@@ -161,7 +167,15 @@ public class LabOnFhirConfig implements ApplicationContextAware {
 	}
 	
 	public String getLisPassword() {
-		return ConfigUtil.getProperty(GP_PASSWORD);
+		return EnvOrRuntimeProperty.resolve(ENV_PASSWORD, RUNTIME_PASSWORD);
+	}
+	
+	public String getKeystorePassword() {
+		return EnvOrRuntimeProperty.resolve(ENV_KEYSTORE_PASSWORD, RUNTIME_KEYSTORE_PASSWORD);
+	}
+	
+	public String getTruststorePassword() {
+		return EnvOrRuntimeProperty.resolve(ENV_TRUSTSTORE_PASSWORD, RUNTIME_TRUSTSTORE_PASSWORD);
 	}
 	
 	public String getPatientIdentifierUuid() {
@@ -269,7 +283,7 @@ public class LabOnFhirConfig implements ApplicationContextAware {
 			is = new FileInputStream(file);
 			keystore = KeyStore.getInstance(KeyStore.getDefaultType());
 			
-			String password = ConfigUtil.getProperty(GP_KEYSTORE_PASSWORD);
+			String password = getKeystorePassword();
 			
 			keystore.load(is, password.toCharArray());
 			

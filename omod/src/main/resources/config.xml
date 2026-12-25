@@ -76,18 +76,8 @@
 		<defaultValue> </defaultValue>
 	</globalProperty>
 	<globalProperty>
-		<property>@MODULE_ID@.keystorepassword</property>
-		<description>Keystore password</description>
-		<defaultValue> </defaultValue>
-	</globalProperty>
-	<globalProperty>
 		<property>@MODULE_ID@.truststorePath</property>
 		<description>Path to truststore for HttpClient</description>
-		<defaultValue> </defaultValue>
-	</globalProperty>
-	<globalProperty>
-		<property>@MODULE_ID@.truststorepassword</property>
-		<description>Truststore password</description>
 		<defaultValue> </defaultValue>
 	</globalProperty>
 	<globalProperty>
@@ -104,11 +94,6 @@
 		<property>@MODULE_ID@.username</property>
 		<description>User name for HTTP Basic Auth with the LIS</description>
 		<defaultValue>user</defaultValue>
-	</globalProperty>
-	<globalProperty>
-		<property>@MODULE_ID@.password</property>
-		<description>Password for HTTP Basic Auth with the LIS</description>
-		<defaultValue> </defaultValue>
 	</globalProperty>
 	<globalProperty>
 		<property>@MODULE_ID@.openmrsPatientIdentifier.uuid</property>
